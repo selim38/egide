@@ -1,0 +1,22 @@
+# Tickets
+
+Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTING.md)). Le détail d'un ticket (besoin, critères d'acceptation) est écrit dans `NNN-nom.md` au moment où il passe « En cours ».
+
+| # | Ticket | Statut |
+|---|---|---|
+| 001 | Socle : analyse d'un fichier, moteur de règles, rapport texte, CI | Terminé |
+| 002 | Règle `index-non-concurrent` | Terminé |
+| 003 | Règle `colonne-not-null-sans-defaut` | Terminé |
+| 004 | Exemption par commentaire : `-- egide:ignore <règle> <raison>` | À faire |
+| 005 | Règle : `ADD FOREIGN KEY` sans `NOT VALID` | À faire |
+| 006 | Règle : `ADD CONSTRAINT … CHECK` sans `NOT VALID` | À faire |
+| 007 | Règle : `ALTER COLUMN … SET NOT NULL` sans contrainte `CHECK` validée | À faire |
+| 008 | Règle : changement de type de colonne qui réécrit la table | À faire |
+| 009 | Règle : `DROP COLUMN` et `RENAME` qui cassent l'application encore déployée | À faire |
+| 010 | Règle : `DROP INDEX` sans `CONCURRENTLY` | À faire |
+| 011 | Règle : verrou fort sans `lock_timeout` | À faire |
+| 012 | Sortie JSON (`--format json`) | À faire |
+| 013 | Lire un répertoire de migrations dans l'ordre | À faire |
+| 014 | Annotations GitHub dans la *pull request* (`--format github`) | À faire |
+| 015 | Fichier de configuration : règles désactivées, sévérités | À faire |
+| 016 | Binaires précompilés à chaque version (sans compilateur C côté utilisateur) | À faire |

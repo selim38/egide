@@ -1,0 +1,74 @@
+# Égide
+
+[![CI](https://github.com/selim38/egide/actions/workflows/ci.yml/badge.svg)](https://github.com/selim38/egide/actions/workflows/ci.yml)
+
+**Égide relit vos migrations PostgreSQL avant la production** et signale celles qui bloqueraient une table ou feraient échouer le déploiement, avec la façon sûre d'obtenir le même résultat.
+
+```console
+$ egide migrations/0042_suivi_commandes.sql
+migrations/0042_suivi_commandes.sql:8: colonne-not-null-sans-defaut
+  ADD COLUMN "status" NOT NULL sans DEFAULT sur "orders" : la migration échoue dès que la table contient une ligne.
+  → Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL.
+
+migrations/0042_suivi_commandes.sql:10: index-non-concurrent
+  CREATE INDEX sur "orders" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.
+  → Utiliser CREATE INDEX CONCURRENTLY, dans une migration sans transaction.
+
+2 problèmes dans 1 fichier.
+```
+
+Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
+
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui deux règles ; la suite est dans [docs/tickets](docs/tickets).
+
+## Essayer
+
+Prérequis : Go 1.27 et un compilateur C (l'analyseur de PostgreSQL est embarqué).
+
+```bash
+go install github.com/selim38/egide/cmd/egide@latest
+egide migrations/*.sql
+```
+
+Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un problème, `2` fichier illisible ou SQL invalide.
+
+## Règles
+
+| Règle | Ce qu'elle arrête |
+|---|---|
+| [`index-non-concurrent`](docs/regles/index-non-concurrent.md) | Un `CREATE INDEX` qui bloque les écritures pendant toute sa construction |
+| [`colonne-not-null-sans-defaut`](docs/regles/colonne-not-null-sans-defaut.md) | Un `ADD COLUMN … NOT NULL` qui échoue sur une table non vide |
+
+Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle.
+
+## Comment ça marche
+
+```mermaid
+flowchart LR
+  F[fichier .sql] --> M["migration<br/>analyseur de PostgreSQL"]
+  M -->|instructions + lignes| L["lint<br/>dans l'ordre du fichier"]
+  R["rule<br/>une règle par fichier"] --> L
+  L -->|problèmes| P["report<br/>fichier:ligne"]
+```
+
+| Paquet | Rôle |
+|---|---|
+| [`internal/migration`](internal/migration) | Découpe le fichier en instructions avec l'analyseur de PostgreSQL lui-même, pas avec des expressions régulières ([ADR 001](docs/adr/001-analyseur-postgresql.md)) |
+| [`internal/rule`](internal/rule) | Les règles. Chacune est une fonction pure sur une instruction, donc testable en une ligne de SQL |
+| [`internal/lint`](internal/lint) | Applique les règles en retenant ce que le fichier a déjà créé |
+| [`internal/report`](internal/report) | Met en forme le résultat |
+
+## Développer
+
+```bash
+make check   # lint + tests, comme la CI
+```
+
+Les conventions du projet tiennent en une page : [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Limites assumées
+
+- **Un fichier à la fois** : une table créée par une migration précédente du même lot est considérée comme existante. Lire un répertoire entier, dans l'ordre, est prévu.
+- **Pas de connexion à la base** : Égide ignore la taille réelle des tables. Il signale le risque, pas sa durée.
+- **Pas d'exemption** : on ne peut pas encore faire taire une règle sur une ligne où le risque est accepté.
+- **Schéma par défaut** : sans schéma explicite, une table est supposée dans `public`.
