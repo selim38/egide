@@ -1,0 +1,22 @@
+version: "2"
+
+linters:
+  enable:
+    - errorlint   # comparaison d'erreurs avec errors.Is / errors.As
+    - exhaustive  # un switch sur une énumération traite tous les cas, ou le dit
+    - gocritic    # erreurs de style et pièges courants
+    - gosec       # failles de sécurité classiques
+    - revive      # tout ce qui est exporté est documenté
+    - unconvert   # conversions inutiles
+  settings:
+    exhaustive:
+      default-signifies-exhaustive: true
+    gosec:
+      excludes:
+        - G304 # ouvrir les fichiers que l'utilisateur désigne est le rôle de l'outil
+        - G703
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
