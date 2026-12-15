@@ -1,0 +1,9 @@
+testdata/exemption_invalide.sql:1: exemption-invalide
+  Exemption de "index-non-concurrent" sans raison : le relecteur doit savoir pourquoi le risque est accepté.
+  → Écrire « -- egide:ignore <règle> <raison> », seul sur sa ligne, au-dessus de l'instruction.
+
+testdata/exemption_invalide.sql:2: index-non-concurrent
+  CREATE INDEX sur "countries" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.
+  → Utiliser CREATE INDEX CONCURRENTLY, dans une migration sans transaction.
+
+2 problèmes dans 1 fichier.

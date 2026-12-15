@@ -17,6 +17,8 @@ func TestRun(t *testing.T) {
 	}{
 		{"migration dangereuse", []string{"testdata/dangereuse.sql"}, exitFindings, "testdata/dangereuse.golden", ""},
 		{"migration sûre", []string{"testdata/sure.sql"}, exitOK, "Aucun problème dans 1 fichier.\n", ""},
+		{"risque accepté par une exemption", []string{"testdata/exemptee.sql"}, exitOK, "Aucun problème dans 1 fichier.\n", ""},
+		{"exemption sans raison", []string{"testdata/exemption_invalide.sql"}, exitFindings, "testdata/exemption_invalide.golden", ""},
 		{"SQL invalide", []string{"testdata/invalide.sql"}, exitError, "", "SQL invalide"},
 		{"fichier absent", []string{"testdata/absent.sql"}, exitError, "", "absent.sql"},
 		{"sans argument", nil, exitError, "", "Usage"},

@@ -7,7 +7,7 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 001 | Socle : analyse d'un fichier, moteur de règles, rapport texte, CI | Terminé |
 | 002 | Règle `index-non-concurrent` | Terminé |
 | 003 | Règle `colonne-not-null-sans-defaut` | Terminé |
-| 004 | Exemption par commentaire : `-- egide:ignore <règle> <raison>` | À faire |
+| 004 | [Exemption par commentaire](004-exemption.md) : `-- egide:ignore <règle> <raison>` | Terminé |
 | 005 | Règle : `ADD FOREIGN KEY` sans `NOT VALID` | À faire |
 | 006 | Règle : `ADD CONSTRAINT … CHECK` sans `NOT VALID` | À faire |
 | 007 | Règle : `ALTER COLUMN … SET NOT NULL` sans contrainte `CHECK` validée | À faire |
