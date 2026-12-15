@@ -23,6 +23,9 @@ const usage = `Usage : egide <migration.sql>...
 
 Vérifie des migrations PostgreSQL et signale celles qui bloqueraient la production.
 
+Pour accepter un risque, écrire au-dessus de l'instruction :
+  -- egide:ignore <règle> <raison>
+
 Codes de sortie : 0 rien à signaler, 1 au moins un problème, 2 fichier illisible ou SQL invalide.
 `
 

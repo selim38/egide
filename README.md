@@ -19,7 +19,7 @@ migrations/0042_suivi_commandes.sql:10: index-non-concurrent
 
 Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
 
-Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui deux règles ; la suite est dans [docs/tickets](docs/tickets).
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui deux règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
 
 ## Essayer
 
@@ -41,6 +41,20 @@ Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un p
 
 Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle.
 
+## Accepter un risque
+
+Une règle a parfois tort pour de bonnes raisons : la table fait deux cents lignes, la migration passe pendant une fenêtre de maintenance. L'exemption s'écrit dans la migration, au-dessus de l'instruction, là où le relecteur de la *pull request* la voit :
+
+```sql
+-- egide:ignore index-non-concurrent table de référence, 200 lignes
+CREATE INDEX countries_code_idx ON countries (code);
+```
+
+Elle vaut pour une règle et pour l'instruction qui suit, rien de plus. Pour qu'elle ne devienne pas un interrupteur général, Égide signale sous `exemption-invalide` :
+
+- une exemption **sans raison** ou qui nomme une **règle inconnue** (une faute de frappe ne fait rien taire) ;
+- une exemption **sans objet**, que l'instruction ne déclenche pas ou plus : laissée là, elle ferait taire le prochain problème.
+
 ## Comment ça marche
 
 ```mermaid
@@ -55,7 +69,7 @@ flowchart LR
 |---|---|
 | [`internal/migration`](internal/migration) | Découpe le fichier en instructions avec l'analyseur de PostgreSQL lui-même, pas avec des expressions régulières ([ADR 001](docs/adr/001-analyseur-postgresql.md)) |
 | [`internal/rule`](internal/rule) | Les règles. Chacune est une fonction pure sur une instruction, donc testable en une ligne de SQL |
-| [`internal/lint`](internal/lint) | Applique les règles en retenant ce que le fichier a déjà créé |
+| [`internal/lint`](internal/lint) | Applique les règles en retenant ce que le fichier a déjà créé, et tient compte des exemptions |
 | [`internal/report`](internal/report) | Met en forme le résultat |
 
 ## Développer
@@ -70,5 +84,5 @@ Les conventions du projet tiennent en une page : [CONTRIBUTING.md](CONTRIBUTING.
 
 - **Un fichier à la fois** : une table créée par une migration précédente du même lot est considérée comme existante. Lire un répertoire entier, dans l'ordre, est prévu.
 - **Pas de connexion à la base** : Égide ignore la taille réelle des tables. Il signale le risque, pas sa durée.
-- **Pas d'exemption** : on ne peut pas encore faire taire une règle sur une ligne où le risque est accepté.
+- **Exemption par instruction seulement** : le commentaire doit être un `--` seul sur sa ligne (pas un bloc `/* */`), et il n'existe pas d'exemption pour un fichier entier.
 - **Schéma par défaut** : sans schéma explicite, une table est supposée dans `public`.

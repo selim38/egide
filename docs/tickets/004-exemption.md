@@ -1,6 +1,6 @@
 # 004 · Exemption par commentaire
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 Une règle a parfois tort pour de bonnes raisons : la table fait deux cents lignes, la migration passe
