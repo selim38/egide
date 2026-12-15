@@ -1,0 +1,9 @@
+testdata/dangereuse.sql:8: colonne-not-null-sans-defaut
+  ADD COLUMN "status" NOT NULL sans DEFAULT sur "orders" : la migration échoue dès que la table contient une ligne.
+  → Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL.
+
+testdata/dangereuse.sql:10: index-non-concurrent
+  CREATE INDEX sur "orders" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.
+  → Utiliser CREATE INDEX CONCURRENTLY, dans une migration sans transaction.
+
+2 problèmes dans 1 fichier.

@@ -1,0 +1,49 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestRun(t *testing.T) {
+	tests := []struct {
+		name       string
+		args       []string
+		wantCode   int
+		wantStdout string // contenu exact, ou fichier .golden
+		wantStderr string // fragment attendu
+	}{
+		{"migration dangereuse", []string{"testdata/dangereuse.sql"}, exitFindings, "testdata/dangereuse.golden", ""},
+		{"migration sûre", []string{"testdata/sure.sql"}, exitOK, "Aucun problème dans 1 fichier.\n", ""},
+		{"SQL invalide", []string{"testdata/invalide.sql"}, exitError, "", "SQL invalide"},
+		{"fichier absent", []string{"testdata/absent.sql"}, exitError, "", "absent.sql"},
+		{"sans argument", nil, exitError, "", "Usage"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+
+			code := run(tt.args, &stdout, &stderr)
+
+			if code != tt.wantCode {
+				t.Errorf("code de sortie : %d, attendu %d", code, tt.wantCode)
+			}
+			want := tt.wantStdout
+			if strings.HasSuffix(want, ".golden") {
+				golden, err := os.ReadFile(want)
+				if err != nil {
+					t.Fatal(err)
+				}
+				want = string(golden)
+			}
+			if stdout.String() != want {
+				t.Errorf("sortie :\n%s\nattendu :\n%s", stdout.String(), want)
+			}
+			if !strings.Contains(stderr.String(), tt.wantStderr) {
+				t.Errorf("erreur : %q, attendu un fragment %q", stderr.String(), tt.wantStderr)
+			}
+		})
+	}
+}
