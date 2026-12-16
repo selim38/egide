@@ -1,6 +1,6 @@
 # 005 · Clé étrangère sans `NOT VALID`
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 `ALTER TABLE … ADD CONSTRAINT … FOREIGN KEY` vérifie toutes les lignes existantes avant de rendre la
