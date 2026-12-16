@@ -8,7 +8,7 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 002 | Règle `index-non-concurrent` | Terminé |
 | 003 | Règle `colonne-not-null-sans-defaut` | Terminé |
 | 004 | [Exemption par commentaire](004-exemption.md) : `-- egide:ignore <règle> <raison>` | Terminé |
-| 005 | Règle : `ADD FOREIGN KEY` sans `NOT VALID` | À faire |
+| 005 | [Règle : `ADD FOREIGN KEY` sans `NOT VALID`](005-cle-etrangere.md) | Terminé |
 | 006 | Règle : `ADD CONSTRAINT … CHECK` sans `NOT VALID` | À faire |
 | 007 | Règle : `ALTER COLUMN … SET NOT NULL` sans contrainte `CHECK` validée | À faire |
 | 008 | Règle : changement de type de colonne qui réécrit la table | À faire |
@@ -20,3 +20,5 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 014 | Annotations GitHub dans la *pull request* (`--format github`) | À faire |
 | 015 | Fichier de configuration : règles désactivées, sévérités | À faire |
 | 016 | Binaires précompilés à chaque version (sans compilateur C côté utilisateur) | À faire |
+| 017 | Exemples du README, des fiches et des tests dans un domaine neutre (publication d'articles) | À faire |
+| 018 | Règle : `ADD CONSTRAINT … UNIQUE` ou `PRIMARY KEY` sans index construit au préalable (`USING INDEX`) | À faire |

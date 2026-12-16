@@ -1,6 +1,7 @@
 package rule_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/selim38/egide/internal/lint"
@@ -78,6 +79,41 @@ func TestNotNullColumnWithoutDefault(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			assertLines(t, check(t, rule.NotNullColumnWithoutDefault, tt.sql), tt.want)
 		})
+	}
+}
+
+func TestForeignKeyWithoutNotValid(t *testing.T) {
+	tests := []struct {
+		name string
+		sql  string
+		want []int
+	}{
+		{"clé étrangère validée d'emblée", "ALTER TABLE comments ADD CONSTRAINT comments_post_fk FOREIGN KEY (post_id) REFERENCES posts (id);", []int{1}},
+		{"sans nom de contrainte", "ALTER TABLE comments ADD FOREIGN KEY (post_id) REFERENCES posts;", []int{1}},
+		{"not valid", "ALTER TABLE comments ADD CONSTRAINT comments_post_fk FOREIGN KEY (post_id) REFERENCES posts (id) NOT VALID;", nil},
+		{"validation séparée", "ALTER TABLE comments VALIDATE CONSTRAINT comments_post_fk;", nil},
+		{"table créée dans le fichier", "CREATE TABLE comments (id int, post_id int);\nALTER TABLE comments ADD FOREIGN KEY (post_id) REFERENCES posts;", nil},
+		{"table référencée créée dans le fichier", "CREATE TABLE posts (id int PRIMARY KEY);\nALTER TABLE comments ADD FOREIGN KEY (post_id) REFERENCES posts;", []int{2}},
+		{"deux clés dont une fautive", "ALTER TABLE comments\n  ADD FOREIGN KEY (post_id) REFERENCES posts NOT VALID,\n  ADD FOREIGN KEY (author_id) REFERENCES authors;", []int{1}},
+		{"contrainte check", "ALTER TABLE comments ADD CONSTRAINT body_length CHECK (length(body) < 5000);", nil},
+		{"contrainte unique", "ALTER TABLE comments ADD CONSTRAINT comments_slug_key UNIQUE (slug);", nil},
+		{"clé étrangère dans create table", "CREATE TABLE comments (id int, post_id int REFERENCES posts (id));", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.ForeignKeyWithoutNotValid, tt.sql), tt.want)
+		})
+	}
+}
+
+func TestForeignKeyMessageNamesBothTables(t *testing.T) {
+	file, err := migration.Parse("test.sql", "ALTER TABLE comments ADD FOREIGN KEY (post_id) REFERENCES posts;")
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings := lint.Run(file, []rule.Rule{rule.ForeignKeyWithoutNotValid})
+	if len(findings) != 1 || !strings.Contains(findings[0].Message, `"comments"`) || !strings.Contains(findings[0].Message, `"posts"`) {
+		t.Errorf("problèmes : %+v, attendu un message qui nomme comments et posts", findings)
 	}
 }
 
