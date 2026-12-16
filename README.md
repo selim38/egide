@@ -19,7 +19,7 @@ migrations/0042_suivi_commandes.sql:10: index-non-concurrent
 
 Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
 
-Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui deux règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui trois règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
 
 ## Essayer
 
@@ -38,6 +38,7 @@ Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un p
 |---|---|
 | [`index-non-concurrent`](docs/regles/index-non-concurrent.md) | Un `CREATE INDEX` qui bloque les écritures pendant toute sa construction |
 | [`colonne-not-null-sans-defaut`](docs/regles/colonne-not-null-sans-defaut.md) | Un `ADD COLUMN … NOT NULL` qui échoue sur une table non vide |
+| [`cle-etrangere-sans-not-valid`](docs/regles/cle-etrangere-sans-not-valid.md) | Un `ADD FOREIGN KEY` qui bloque les écritures sur deux tables pendant qu'il vérifie toutes les lignes |
 
 Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle.
 
