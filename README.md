@@ -5,13 +5,13 @@
 **Égide relit vos migrations PostgreSQL avant la production** et signale celles qui bloqueraient une table ou feraient échouer le déploiement, avec la façon sûre d'obtenir le même résultat.
 
 ```console
-$ egide migrations/0042_suivi_commandes.sql
-migrations/0042_suivi_commandes.sql:8: colonne-not-null-sans-defaut
-  ADD COLUMN "status" NOT NULL sans DEFAULT sur "orders" : la migration échoue dès que la table contient une ligne.
+$ egide migrations/0042_statut_articles.sql
+migrations/0042_statut_articles.sql:8: colonne-not-null-sans-defaut
+  ADD COLUMN "status" NOT NULL sans DEFAULT sur "posts" : la migration échoue dès que la table contient une ligne.
   → Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL.
 
-migrations/0042_suivi_commandes.sql:10: index-non-concurrent
-  CREATE INDEX sur "orders" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.
+migrations/0042_statut_articles.sql:10: index-non-concurrent
+  CREATE INDEX sur "posts" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.
   → Utiliser CREATE INDEX CONCURRENTLY, dans une migration sans transaction.
 
 2 problèmes dans 1 fichier.

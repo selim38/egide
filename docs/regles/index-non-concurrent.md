@@ -1,7 +1,7 @@
 # index-non-concurrent
 
 ```sql
-CREATE INDEX orders_status_idx ON orders (status);
+CREATE INDEX posts_status_idx ON posts (status);
 ```
 
 **Ce qui se passe.** `CREATE INDEX` prend un verrou `SHARE` sur la table pendant toute la construction. Les lectures passent, mais chaque `INSERT`, `UPDATE` et `DELETE` attend la fin. Sur une grande table, ce sont des minutes pendant lesquelles l'application n'écrit plus.
@@ -9,7 +9,7 @@ CREATE INDEX orders_status_idx ON orders (status);
 **À la place.**
 
 ```sql
-CREATE INDEX CONCURRENTLY orders_status_idx ON orders (status);
+CREATE INDEX CONCURRENTLY posts_status_idx ON posts (status);
 ```
 
 La construction est plus lente mais ne bloque pas les écritures. Deux contraintes : l'instruction ne peut pas s'exécuter dans une transaction (il faut le dire à l'outil de migration), et si elle échoue elle laisse un index `INVALID` à supprimer avant de recommencer.

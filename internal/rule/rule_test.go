@@ -41,14 +41,14 @@ func TestNonConcurrentIndex(t *testing.T) {
 		sql  string
 		want []int
 	}{
-		{"index simple", "CREATE INDEX idx ON orders (customer_id);", []int{1}},
-		{"index unique", "CREATE UNIQUE INDEX idx ON orders (ref);", []int{1}},
-		{"concurrent", "CREATE INDEX CONCURRENTLY idx ON orders (customer_id);", nil},
-		{"table créée dans le fichier", "CREATE TABLE orders (id int);\nCREATE INDEX idx ON orders (id);", nil},
-		{"table créée avec schéma explicite", "CREATE TABLE public.orders (id int);\nCREATE INDEX idx ON orders (id);", nil},
-		{"autre table que celle créée", "CREATE TABLE orders (id int);\nCREATE INDEX idx ON customers (id);", []int{2}},
-		{"index avant la création", "CREATE INDEX idx ON orders (id);\nCREATE TABLE orders (id int);", []int{1}},
-		{"instruction sans rapport", "ALTER TABLE orders ADD COLUMN note text;", nil},
+		{"index simple", "CREATE INDEX idx ON posts (author_id);", []int{1}},
+		{"index unique", "CREATE UNIQUE INDEX idx ON posts (slug);", []int{1}},
+		{"concurrent", "CREATE INDEX CONCURRENTLY idx ON posts (author_id);", nil},
+		{"table créée dans le fichier", "CREATE TABLE posts (id int);\nCREATE INDEX idx ON posts (id);", nil},
+		{"table créée avec schéma explicite", "CREATE TABLE public.posts (id int);\nCREATE INDEX idx ON posts (id);", nil},
+		{"autre table que celle créée", "CREATE TABLE posts (id int);\nCREATE INDEX idx ON authors (id);", []int{2}},
+		{"index avant la création", "CREATE INDEX idx ON posts (id);\nCREATE TABLE posts (id int);", []int{1}},
+		{"instruction sans rapport", "ALTER TABLE posts ADD COLUMN note text;", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -63,17 +63,17 @@ func TestNotNullColumnWithoutDefault(t *testing.T) {
 		sql  string
 		want []int
 	}{
-		{"not null sans défaut", "ALTER TABLE orders ADD COLUMN status text NOT NULL;", []int{1}},
-		{"not null avec défaut", "ALTER TABLE orders ADD COLUMN status text NOT NULL DEFAULT 'new';", nil},
-		{"défaut avant not null", "ALTER TABLE orders ADD COLUMN status text DEFAULT 'new' NOT NULL;", nil},
-		{"nullable", "ALTER TABLE orders ADD COLUMN status text;", nil},
-		{"serial", "ALTER TABLE orders ADD COLUMN seq bigserial NOT NULL;", nil},
-		{"identité", "ALTER TABLE orders ADD COLUMN seq bigint GENERATED ALWAYS AS IDENTITY NOT NULL;", nil},
-		{"colonne calculée", "ALTER TABLE orders ADD COLUMN total int GENERATED ALWAYS AS (qty * price) STORED NOT NULL;", nil},
-		{"deux colonnes dont une fautive", "ALTER TABLE orders\n  ADD COLUMN a int NOT NULL DEFAULT 0,\n  ADD COLUMN b int NOT NULL;", []int{1}},
-		{"deux colonnes fautives", "ALTER TABLE orders ADD COLUMN a int NOT NULL, ADD COLUMN b int NOT NULL;", []int{1, 1}},
-		{"table créée dans le fichier", "CREATE TABLE orders (id int);\nALTER TABLE orders ADD COLUMN status text NOT NULL;", nil},
-		{"autre modification", "ALTER TABLE orders ALTER COLUMN status SET NOT NULL;", nil},
+		{"not null sans défaut", "ALTER TABLE posts ADD COLUMN status text NOT NULL;", []int{1}},
+		{"not null avec défaut", "ALTER TABLE posts ADD COLUMN status text NOT NULL DEFAULT 'draft';", nil},
+		{"défaut avant not null", "ALTER TABLE posts ADD COLUMN status text DEFAULT 'draft' NOT NULL;", nil},
+		{"nullable", "ALTER TABLE posts ADD COLUMN status text;", nil},
+		{"serial", "ALTER TABLE posts ADD COLUMN seq bigserial NOT NULL;", nil},
+		{"identité", "ALTER TABLE posts ADD COLUMN seq bigint GENERATED ALWAYS AS IDENTITY NOT NULL;", nil},
+		{"colonne calculée", "ALTER TABLE posts ADD COLUMN reading_minutes int GENERATED ALWAYS AS (word_count / 200) STORED NOT NULL;", nil},
+		{"deux colonnes dont une fautive", "ALTER TABLE posts\n  ADD COLUMN a int NOT NULL DEFAULT 0,\n  ADD COLUMN b int NOT NULL;", []int{1}},
+		{"deux colonnes fautives", "ALTER TABLE posts ADD COLUMN a int NOT NULL, ADD COLUMN b int NOT NULL;", []int{1, 1}},
+		{"table créée dans le fichier", "CREATE TABLE posts (id int);\nALTER TABLE posts ADD COLUMN status text NOT NULL;", nil},
+		{"autre modification", "ALTER TABLE posts ALTER COLUMN status SET NOT NULL;", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,10 +1,10 @@
--- Ajoute le suivi des commandes.
-CREATE TABLE order_events (
+-- Ajoute le statut de publication des articles.
+CREATE TABLE post_revisions (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  order_id bigint NOT NULL
+  post_id bigint NOT NULL
 );
-CREATE INDEX order_events_order_id_idx ON order_events (order_id);
+CREATE INDEX post_revisions_post_id_idx ON post_revisions (post_id);
 
-ALTER TABLE orders ADD COLUMN status text NOT NULL;
+ALTER TABLE posts ADD COLUMN status text NOT NULL;
 
-CREATE INDEX orders_status_idx ON orders (status);
+CREATE INDEX posts_status_idx ON posts (status);
