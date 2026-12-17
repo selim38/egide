@@ -1,6 +1,6 @@
 # 017 · Exemples dans un domaine neutre : la publication d'articles
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 Le premier exemple du README (`0042_suivi_commandes.sql`, table `orders`), les fiches des règles et la
