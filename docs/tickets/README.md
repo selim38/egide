@@ -20,5 +20,5 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 014 | Annotations GitHub dans la *pull request* (`--format github`) | À faire |
 | 015 | Fichier de configuration : règles désactivées, sévérités | À faire |
 | 016 | Binaires précompilés à chaque version (sans compilateur C côté utilisateur) | À faire |
-| 017 | Exemples du README, des fiches et des tests dans un domaine neutre (publication d'articles) | À faire |
+| 017 | [Exemples du README, des fiches et des tests dans un domaine neutre (publication d'articles)](017-exemples-neutres.md) | En cours |
 | 018 | Règle : `ADD CONSTRAINT … UNIQUE` ou `PRIMARY KEY` sans index construit au préalable (`USING INDEX`) | À faire |
