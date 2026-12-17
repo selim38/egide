@@ -1,3 +1,3 @@
-ALTER TABLE orders ADD COLUMN status text NOT NULL DEFAULT 'new';
+ALTER TABLE posts ADD COLUMN status text NOT NULL DEFAULT 'draft';
 
-CREATE INDEX CONCURRENTLY orders_status_idx ON orders (status);
+CREATE INDEX CONCURRENTLY posts_status_idx ON posts (status);
