@@ -117,6 +117,31 @@ func TestForeignKeyMessageNamesBothTables(t *testing.T) {
 	}
 }
 
+func TestCheckWithoutNotValid(t *testing.T) {
+	tests := []struct {
+		name string
+		sql  string
+		want []int
+	}{
+		{"check validé d'emblée", "ALTER TABLE posts ADD CONSTRAINT title_length CHECK (length(title) <= 200);", []int{1}},
+		{"sans nom de contrainte", "ALTER TABLE posts ADD CHECK (word_count >= 0);", []int{1}},
+		{"schéma explicite", "ALTER TABLE blog.posts ADD CHECK (word_count >= 0);", []int{1}},
+		{"not valid", "ALTER TABLE posts ADD CONSTRAINT title_length CHECK (length(title) <= 200) NOT VALID;", nil},
+		{"validation séparée", "ALTER TABLE posts VALIDATE CONSTRAINT title_length;", nil},
+		{"table créée dans le fichier", "CREATE TABLE posts (id int, title text);\nALTER TABLE posts ADD CHECK (length(title) <= 200);", nil},
+		{"deux contraintes dont une fautive", "ALTER TABLE posts\n  ADD CHECK (word_count >= 0) NOT VALID,\n  ADD CHECK (length(title) <= 200);", []int{1}},
+		{"deux contraintes fautives", "ALTER TABLE posts ADD CHECK (word_count >= 0), ADD CHECK (length(title) <= 200);", []int{1, 1}},
+		{"clé étrangère", "ALTER TABLE comments ADD FOREIGN KEY (post_id) REFERENCES posts;", nil},
+		{"contrainte unique", "ALTER TABLE posts ADD CONSTRAINT posts_slug_key UNIQUE (slug);", nil},
+		{"check dans create table", "CREATE TABLE posts (id int, word_count int CHECK (word_count >= 0));", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.CheckWithoutNotValid, tt.sql), tt.want)
+		})
+	}
+}
+
 func TestRulesAreDocumented(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range rule.All() {
