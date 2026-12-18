@@ -25,6 +25,7 @@ func All() []Rule {
 		NonConcurrentIndex,
 		NotNullColumnWithoutDefault,
 		ForeignKeyWithoutNotValid,
+		CheckWithoutNotValid,
 	}
 }
 
