@@ -9,7 +9,7 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 003 | Règle `colonne-not-null-sans-defaut` | Terminé |
 | 004 | [Exemption par commentaire](004-exemption.md) : `-- egide:ignore <règle> <raison>` | Terminé |
 | 005 | [Règle : `ADD FOREIGN KEY` sans `NOT VALID`](005-cle-etrangere.md) | Terminé |
-| 006 | [Règle : `ADD CONSTRAINT … CHECK` sans `NOT VALID`](006-check-not-valid.md) | En cours |
+| 006 | [Règle : `ADD CONSTRAINT … CHECK` sans `NOT VALID`](006-check-not-valid.md) | Terminé |
 | 007 | Règle : `ALTER COLUMN … SET NOT NULL` sans contrainte `CHECK` validée | À faire |
 | 008 | Règle : changement de type de colonne qui réécrit la table | À faire |
 | 009 | Règle : `DROP COLUMN` et `RENAME` qui cassent l'application encore déployée | À faire |

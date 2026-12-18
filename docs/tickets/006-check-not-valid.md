@@ -1,6 +1,6 @@
 # 006 · Contrainte `CHECK` sans `NOT VALID`
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 `ALTER TABLE … ADD CONSTRAINT … CHECK (…)` vérifie toutes les lignes existantes avant de rendre la
