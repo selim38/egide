@@ -1,6 +1,6 @@
 # 007 · `SET NOT NULL` sans contrainte `CHECK` validée
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 `ALTER TABLE … ALTER COLUMN … SET NOT NULL` lit toutes les lignes de la table pour vérifier
