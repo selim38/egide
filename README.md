@@ -8,7 +8,7 @@
 $ egide migrations/0042_statut_articles.sql
 migrations/0042_statut_articles.sql:8: colonne-not-null-sans-defaut
   ADD COLUMN "status" NOT NULL sans DEFAULT sur "posts" : la migration échoue dès que la table contient une ligne.
-  → Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL.
+  → Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL en deux temps (règle set-not-null-sans-check).
 
 migrations/0042_statut_articles.sql:10: index-non-concurrent
   CREATE INDEX sur "posts" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.
@@ -19,7 +19,7 @@ migrations/0042_statut_articles.sql:10: index-non-concurrent
 
 Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
 
-Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui quatre règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui cinq règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
 
 ## Essayer
 
@@ -40,6 +40,7 @@ Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un p
 | [`colonne-not-null-sans-defaut`](docs/regles/colonne-not-null-sans-defaut.md) | Un `ADD COLUMN … NOT NULL` qui échoue sur une table non vide |
 | [`cle-etrangere-sans-not-valid`](docs/regles/cle-etrangere-sans-not-valid.md) | Un `ADD FOREIGN KEY` qui bloque les écritures sur deux tables pendant qu'il vérifie toutes les lignes |
 | [`check-sans-not-valid`](docs/regles/check-sans-not-valid.md) | Un `ADD CHECK` qui bloque lectures et écritures pendant qu'il vérifie toutes les lignes |
+| [`set-not-null-sans-check`](docs/regles/set-not-null-sans-check.md) | Un `SET NOT NULL` qui bloque lectures et écritures pendant que PostgreSQL relit toute la table |
 
 Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle.
 

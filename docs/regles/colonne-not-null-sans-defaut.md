@@ -12,7 +12,7 @@ ALTER TABLE posts ADD COLUMN status text NOT NULL;
 ALTER TABLE posts ADD COLUMN status text NOT NULL DEFAULT 'draft';
 ```
 
-Depuis PostgreSQL 11, un `DEFAULT` constant ne réécrit pas la table. Sinon, en trois déploiements : ajouter la colonne nullable, la remplir par lots, puis poser `NOT NULL`.
+Depuis PostgreSQL 11, un `DEFAULT` constant ne réécrit pas la table. Sinon, en trois déploiements : ajouter la colonne nullable, la remplir par lots, puis poser `NOT NULL` — en deux temps, sans quoi PostgreSQL relit toute la table sous verrou exclusif ([`set-not-null-sans-check`](set-not-null-sans-check.md)).
 
 **Ce que la règle ne signale pas.** Les colonnes que PostgreSQL remplit seul (`serial`, `GENERATED … AS IDENTITY`, colonnes calculées) et les tables créées plus haut dans le même fichier.
 
