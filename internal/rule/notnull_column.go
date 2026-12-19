@@ -30,7 +30,7 @@ var NotNullColumnWithoutDefault = Rule{
 				Message: fmt.Sprintf(
 					"ADD COLUMN %q NOT NULL sans DEFAULT sur %q : la migration échoue dès que la table contient une ligne.",
 					column.GetColname(), alter.GetRelation().GetRelname()),
-				Advice: "Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL.",
+				Advice: "Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL en deux temps (règle set-not-null-sans-check).",
 			})
 		}
 		return issues

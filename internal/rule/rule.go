@@ -26,17 +26,27 @@ func All() []Rule {
 		NotNullColumnWithoutDefault,
 		ForeignKeyWithoutNotValid,
 		CheckWithoutNotValid,
+		SetNotNullWithoutCheck,
 	}
 }
 
 // Context porte ce que les instructions précédentes du même fichier ont établi.
 type Context struct {
 	created map[string]struct{}
+	// notValidChecks retient les CHECK (colonne IS NOT NULL) posés NOT VALID, en attente de
+	// validation : « table.contrainte » → colonne.
+	notValidChecks map[string]string
+	// provenNotNull liste les colonnes qu'une contrainte validée garantit non nulles : « table.colonne ».
+	provenNotNull map[string]struct{}
 }
 
 // NewContext crée le contexte d'un fichier.
 func NewContext() *Context {
-	return &Context{created: map[string]struct{}{}}
+	return &Context{
+		created:        map[string]struct{}{},
+		notValidChecks: map[string]string{},
+		provenNotNull:  map[string]struct{}{},
+	}
 }
 
 // Observe enregistre l'effet d'une instruction ; à appeler après l'avoir vérifiée.
@@ -44,6 +54,59 @@ func (c *Context) Observe(stmt *pg_query.Node) {
 	if create := stmt.GetCreateStmt(); create != nil {
 		c.created[tableKey(create.GetRelation())] = struct{}{}
 	}
+	if alter := stmt.GetAlterTableStmt(); alter != nil && alter.GetObjtype() == pg_query.ObjectType_OBJECT_TABLE {
+		table := tableKey(alter.GetRelation())
+		for _, node := range alter.GetCmds() {
+			c.observeConstraintCommand(table, node.GetAlterTableCmd())
+		}
+	}
+}
+
+// observeConstraintCommand suit les CHECK (colonne IS NOT NULL) : posé valide, il prouve tout de suite
+// que la colonne n'a pas de NULL ; posé NOT VALID, il ne le prouve qu'une fois validé.
+func (c *Context) observeConstraintCommand(table string, cmd *pg_query.AlterTableCmd) {
+	switch cmd.GetSubtype() {
+	case pg_query.AlterTableType_AT_AddConstraint:
+		constraint := cmd.GetDef().GetConstraint()
+		column, ok := notNullCheckColumn(constraint)
+		if !ok {
+			return
+		}
+		if !constraint.GetSkipValidation() {
+			c.provenNotNull[table+"."+column] = struct{}{}
+		} else if constraint.GetConname() != "" {
+			c.notValidChecks[table+"."+constraint.GetConname()] = column
+		}
+	case pg_query.AlterTableType_AT_ValidateConstraint:
+		if column, ok := c.notValidChecks[table+"."+cmd.GetName()]; ok {
+			c.provenNotNull[table+"."+column] = struct{}{}
+		}
+	default:
+	}
+}
+
+// NotNullProven indique si une contrainte CHECK (colonne IS NOT NULL) déjà validée garantit que la colonne
+// n'a aucune valeur nulle : PostgreSQL pose alors NOT NULL sans relire la table.
+func (c *Context) NotNullProven(table *pg_query.RangeVar, column string) bool {
+	_, ok := c.provenNotNull[tableKey(table)+"."+column]
+	return ok
+}
+
+// notNullCheckColumn reconnaît exactement CHECK (colonne IS NOT NULL), la seule forme dont on est sûr
+// qu'elle dispense PostgreSQL de relire la table.
+func notNullCheckColumn(constraint *pg_query.Constraint) (string, bool) {
+	if constraint.GetContype() != pg_query.ConstrType_CONSTR_CHECK {
+		return "", false
+	}
+	test := constraint.GetRawExpr().GetNullTest()
+	if test == nil || test.GetNulltesttype() != pg_query.NullTestType_IS_NOT_NULL {
+		return "", false
+	}
+	fields := test.GetArg().GetColumnRef().GetFields()
+	if len(fields) != 1 {
+		return "", false
+	}
+	return fields[0].GetString_().GetSval(), true
 }
 
 // CreatedHere indique si la table vient d'être créée par ce fichier. Elle est alors vide et
