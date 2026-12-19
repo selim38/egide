@@ -142,6 +142,36 @@ func TestCheckWithoutNotValid(t *testing.T) {
 	}
 }
 
+func TestSetNotNullWithoutCheck(t *testing.T) {
+	const notValid = "ALTER TABLE posts ADD CONSTRAINT status_not_null CHECK (status IS NOT NULL) NOT VALID;\n"
+	tests := []struct {
+		name string
+		sql  string
+		want []int
+	}{
+		{"set not null seul", "ALTER TABLE posts ALTER COLUMN status SET NOT NULL;", []int{1}},
+		{"schéma explicite", "ALTER TABLE blog.posts ALTER COLUMN status SET NOT NULL;", []int{1}},
+		{"deux colonnes fautives", "ALTER TABLE posts ALTER COLUMN a SET NOT NULL, ALTER COLUMN b SET NOT NULL;", []int{1, 1}},
+		{"autre modification de colonne", "ALTER TABLE posts ALTER COLUMN status DROP NOT NULL;", nil},
+		{"table créée dans le fichier", "CREATE TABLE posts (status text);\nALTER TABLE posts ALTER COLUMN status SET NOT NULL;", nil},
+
+		{"check ajouté puis validé", notValid + "ALTER TABLE posts VALIDATE CONSTRAINT status_not_null;\nALTER TABLE posts ALTER COLUMN status SET NOT NULL;", nil},
+		{"check ajouté valide d'emblée", "ALTER TABLE posts ADD CONSTRAINT status_not_null CHECK (status IS NOT NULL);\nALTER TABLE posts ALTER COLUMN status SET NOT NULL;", nil},
+		{"check jamais validé", notValid + "ALTER TABLE posts ALTER COLUMN status SET NOT NULL;", []int{2}},
+		{"ajout et set not null dans la même instruction", "ALTER TABLE posts ADD CONSTRAINT c CHECK (status IS NOT NULL) NOT VALID, ALTER COLUMN status SET NOT NULL;", []int{1}},
+		{"validation d'une autre contrainte", notValid + "ALTER TABLE posts VALIDATE CONSTRAINT autre;\nALTER TABLE posts ALTER COLUMN status SET NOT NULL;", []int{3}},
+		{"check sur une autre colonne", "ALTER TABLE posts ADD CONSTRAINT c CHECK (title IS NOT NULL);\nALTER TABLE posts ALTER COLUMN status SET NOT NULL;", []int{2}},
+		{"check sur une autre table", "ALTER TABLE authors ADD CONSTRAINT c CHECK (status IS NOT NULL);\nALTER TABLE posts ALTER COLUMN status SET NOT NULL;", []int{2}},
+		{"check qui ne garantit pas l'absence de NULL", "ALTER TABLE posts ADD CONSTRAINT c CHECK (status IS NULL);\nALTER TABLE posts ALTER COLUMN status SET NOT NULL;", []int{2}},
+		{"preuve valable pour la seule colonne", "ALTER TABLE posts ADD CONSTRAINT c CHECK (status IS NOT NULL);\nALTER TABLE posts ALTER COLUMN title SET NOT NULL;", []int{2}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.SetNotNullWithoutCheck, tt.sql), tt.want)
+		})
+	}
+}
+
 func TestRulesAreDocumented(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range rule.All() {
