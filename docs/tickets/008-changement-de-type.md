@@ -1,6 +1,6 @@
 # 008 · Changement de type de colonne qui réécrit la table
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 `ALTER TABLE … ALTER COLUMN … TYPE` prend un verrou `ACCESS EXCLUSIVE` et, sauf conversion
