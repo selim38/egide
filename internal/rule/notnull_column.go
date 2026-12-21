@@ -12,13 +12,9 @@ var NotNullColumnWithoutDefault = Rule{
 	ID:      "colonne-not-null-sans-defaut",
 	Summary: "Une colonne obligatoire s'ajoute sans faire échouer la migration.",
 	Check: func(stmt *pg_query.Node, ctx *Context) []Issue {
-		alter := stmt.GetAlterTableStmt()
-		if alter == nil || alter.GetObjtype() != pg_query.ObjectType_OBJECT_TABLE || ctx.CreatedHere(alter.GetRelation()) {
-			return nil
-		}
+		table, cmds := alterTableCommands(stmt, ctx)
 		var issues []Issue
-		for _, node := range alter.GetCmds() {
-			cmd := node.GetAlterTableCmd()
+		for _, cmd := range cmds {
 			if cmd.GetSubtype() != pg_query.AlterTableType_AT_AddColumn {
 				continue
 			}
@@ -29,7 +25,7 @@ var NotNullColumnWithoutDefault = Rule{
 			issues = append(issues, Issue{
 				Message: fmt.Sprintf(
 					"ADD COLUMN %q NOT NULL sans DEFAULT sur %q : la migration échoue dès que la table contient une ligne.",
-					column.GetColname(), alter.GetRelation().GetRelname()),
+					column.GetColname(), table.GetRelname()),
 				Advice: "Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL en deux temps (règle set-not-null-sans-check).",
 			})
 		}

@@ -172,6 +172,31 @@ func TestSetNotNullWithoutCheck(t *testing.T) {
 	}
 }
 
+func TestColumnTypeChange(t *testing.T) {
+	tests := []struct {
+		name string
+		sql  string
+		want []int
+	}{
+		{"élargissement d'entier", "ALTER TABLE posts ALTER COLUMN view_count TYPE bigint;", []int{1}},
+		{"avec SET DATA", "ALTER TABLE posts ALTER COLUMN view_count SET DATA TYPE bigint;", []int{1}},
+		{"avec USING", "ALTER TABLE posts ALTER COLUMN published_at TYPE timestamptz USING published_at AT TIME ZONE 'UTC';", []int{1}},
+		// Égide ne voit pas l'ancien type : agrandir un varchar est signalé aussi (l'exemption le déclare sûr).
+		{"varchar agrandi", "ALTER TABLE posts ALTER COLUMN title TYPE varchar(300);", []int{1}},
+		{"schéma explicite", "ALTER TABLE blog.posts ALTER COLUMN view_count TYPE bigint;", []int{1}},
+		{"deux colonnes", "ALTER TABLE posts ALTER COLUMN a TYPE bigint, ALTER COLUMN b TYPE bigint;", []int{1, 1}},
+		{"avec une autre modification", "ALTER TABLE posts ADD COLUMN note text,\n  ALTER COLUMN view_count TYPE bigint;", []int{1}},
+		{"table créée dans le fichier", "CREATE TABLE posts (view_count int);\nALTER TABLE posts ALTER COLUMN view_count TYPE bigint;", nil},
+		{"autre modification de colonne", "ALTER TABLE posts ALTER COLUMN status SET DEFAULT 'draft';", nil},
+		{"type d'une colonne dans create table", "CREATE TABLE posts (view_count bigint);", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.ColumnTypeChange, tt.sql), tt.want)
+		})
+	}
+}
+
 func TestRulesAreDocumented(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range rule.All() {
