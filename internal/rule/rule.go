@@ -109,6 +109,21 @@ func notNullCheckColumn(constraint *pg_query.Constraint) (string, bool) {
 	return fields[0].GetString_().GetSval(), true
 }
 
+// alterTableCommands renvoie la table et les commandes d'un ALTER TABLE visant une table existante. Elle ne
+// renvoie rien pour une autre instruction, ou pour une table créée plus haut dans le fichier : vide et
+// inconnue de l'application, la verrouiller ne gêne personne.
+func alterTableCommands(stmt *pg_query.Node, ctx *Context) (*pg_query.RangeVar, []*pg_query.AlterTableCmd) {
+	alter := stmt.GetAlterTableStmt()
+	if alter == nil || alter.GetObjtype() != pg_query.ObjectType_OBJECT_TABLE || ctx.CreatedHere(alter.GetRelation()) {
+		return nil, nil
+	}
+	cmds := make([]*pg_query.AlterTableCmd, 0, len(alter.GetCmds()))
+	for _, node := range alter.GetCmds() {
+		cmds = append(cmds, node.GetAlterTableCmd())
+	}
+	return alter.GetRelation(), cmds
+}
+
 // CreatedHere indique si la table vient d'être créée par ce fichier. Elle est alors vide et
 // inconnue de l'application : la verrouiller ne gêne personne.
 func (c *Context) CreatedHere(table *pg_query.RangeVar) bool {

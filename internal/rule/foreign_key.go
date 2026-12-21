@@ -12,13 +12,9 @@ var ForeignKeyWithoutNotValid = Rule{
 	ID:      "cle-etrangere-sans-not-valid",
 	Summary: "Une clé étrangère s'ajoute sans bloquer les écritures sur les deux tables.",
 	Check: func(stmt *pg_query.Node, ctx *Context) []Issue {
-		alter := stmt.GetAlterTableStmt()
-		if alter == nil || alter.GetObjtype() != pg_query.ObjectType_OBJECT_TABLE || ctx.CreatedHere(alter.GetRelation()) {
-			return nil
-		}
+		table, cmds := alterTableCommands(stmt, ctx)
 		var issues []Issue
-		for _, node := range alter.GetCmds() {
-			cmd := node.GetAlterTableCmd()
+		for _, cmd := range cmds {
 			if cmd.GetSubtype() != pg_query.AlterTableType_AT_AddConstraint {
 				continue
 			}
@@ -30,7 +26,7 @@ var ForeignKeyWithoutNotValid = Rule{
 			issues = append(issues, Issue{
 				Message: fmt.Sprintf(
 					"ADD FOREIGN KEY sur %q sans NOT VALID : les écritures sur %q et sur %q sont bloquées pendant la vérification de toutes les lignes.",
-					alter.GetRelation().GetRelname(), alter.GetRelation().GetRelname(), constraint.GetPktable().GetRelname()),
+					table.GetRelname(), table.GetRelname(), constraint.GetPktable().GetRelname()),
 				Advice: "Ajouter la contrainte avec NOT VALID, puis la valider (VALIDATE CONSTRAINT) dans une transaction séparée : la validation ne bloque pas les écritures.",
 			})
 		}
