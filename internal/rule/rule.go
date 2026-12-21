@@ -27,6 +27,7 @@ func All() []Rule {
 		ForeignKeyWithoutNotValid,
 		CheckWithoutNotValid,
 		SetNotNullWithoutCheck,
+		ColumnTypeChange,
 	}
 }
 

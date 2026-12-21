@@ -19,7 +19,7 @@ migrations/0042_statut_articles.sql:10: index-non-concurrent
 
 Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
 
-Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui cinq règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui six règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
 
 ## Essayer
 
@@ -41,6 +41,7 @@ Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un p
 | [`cle-etrangere-sans-not-valid`](docs/regles/cle-etrangere-sans-not-valid.md) | Un `ADD FOREIGN KEY` qui bloque les écritures sur deux tables pendant qu'il vérifie toutes les lignes |
 | [`check-sans-not-valid`](docs/regles/check-sans-not-valid.md) | Un `ADD CHECK` qui bloque lectures et écritures pendant qu'il vérifie toutes les lignes |
 | [`set-not-null-sans-check`](docs/regles/set-not-null-sans-check.md) | Un `SET NOT NULL` qui bloque lectures et écritures pendant que PostgreSQL relit toute la table |
+| [`changement-de-type`](docs/regles/changement-de-type.md) | Un `ALTER COLUMN … TYPE` qui bloque lectures et écritures pendant que PostgreSQL réécrit la table et ses index |
 
 Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle.
 
@@ -86,6 +87,6 @@ Les conventions du projet tiennent en une page : [CONTRIBUTING.md](CONTRIBUTING.
 ## Limites assumées
 
 - **Un fichier à la fois** : une table créée par une migration précédente du même lot est considérée comme existante. Lire un répertoire entier, dans l'ordre, est prévu.
-- **Pas de connexion à la base** : Égide ignore la taille réelle des tables. Il signale le risque, pas sa durée.
+- **Pas de connexion à la base** : Égide ignore la taille réelle des tables et le type actuel des colonnes. Il signale le risque, pas sa durée, et signale aussi un changement de type qui ne réécrirait pas la table (agrandir un `varchar`) : l'exemption sert à le déclarer.
 - **Exemption par instruction seulement** : le commentaire doit être un `--` seul sur sa ligne (pas un bloc `/* */`), et il n'existe pas d'exemption pour un fichier entier.
 - **Schéma par défaut** : sans schéma explicite, une table est supposée dans `public`.
