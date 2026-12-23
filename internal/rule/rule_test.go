@@ -197,6 +197,60 @@ func TestColumnTypeChange(t *testing.T) {
 	}
 }
 
+func TestNameStillInUse(t *testing.T) {
+	tests := []struct {
+		name string
+		sql  string
+		want []int
+	}{
+		{"colonne supprimée", "ALTER TABLE posts DROP COLUMN subtitle;", []int{1}},
+		{"colonne supprimée si elle existe", "ALTER TABLE blog.posts DROP COLUMN IF EXISTS subtitle CASCADE;", []int{1}},
+		{"deux colonnes supprimées", "ALTER TABLE posts DROP COLUMN subtitle, DROP COLUMN note;", []int{1, 1}},
+		{"colonne renommée", "ALTER TABLE posts RENAME COLUMN body TO content;", []int{1}},
+		{"table renommée", "ALTER TABLE posts RENAME TO articles;", []int{1}},
+		{"vue renommée", "ALTER VIEW recent_posts RENAME TO latest_posts;", []int{1}},
+		{"colonne d'une vue renommée", "ALTER VIEW recent_posts RENAME COLUMN body TO content;", []int{1}},
+		{"suppression dans une table créée ici", "CREATE TABLE posts (id int, note text);\nALTER TABLE posts DROP COLUMN note;", nil},
+		{"renommage d'une table créée ici", "CREATE TABLE posts (id int);\nALTER TABLE posts RENAME TO articles;", nil},
+		{"colonne renommée dans une table créée ici", "CREATE TABLE posts (body text);\nALTER TABLE posts RENAME COLUMN body TO content;", nil},
+		{"contrainte supprimée", "ALTER TABLE posts DROP CONSTRAINT title_length;", nil},
+		{"contrainte renommée", "ALTER TABLE posts RENAME CONSTRAINT title_length TO posts_title_length;", nil},
+		{"index renommé", "ALTER INDEX posts_idx RENAME TO posts_author_idx;", nil},
+		{"attribut d'un type renommé", "ALTER TYPE address RENAME ATTRIBUTE zip TO postcode;", nil},
+		{"attribut d'un type supprimé", "ALTER TYPE address DROP ATTRIBUTE zip;", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.NameStillInUse, tt.sql), tt.want)
+		})
+	}
+}
+
+func TestNameStillInUseMessages(t *testing.T) {
+	tests := []struct {
+		name string
+		sql  string
+		want string
+	}{
+		{"suppression", "ALTER TABLE posts DROP COLUMN subtitle;", `DROP COLUMN "subtitle" sur "posts"`},
+		{"colonne renommée", "ALTER TABLE posts RENAME COLUMN body TO content;", `RENAME COLUMN "body" sur "posts" en "content"`},
+		{"table renommée", "ALTER TABLE posts RENAME TO articles;", `RENAME de la table "posts" en "articles"`},
+		{"vue renommée", "ALTER VIEW recent_posts RENAME TO latest_posts;", `RENAME de la vue "recent_posts" en "latest_posts"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			file, err := migration.Parse("test.sql", tt.sql)
+			if err != nil {
+				t.Fatal(err)
+			}
+			findings := lint.Run(file, []rule.Rule{rule.NameStillInUse})
+			if len(findings) != 1 || !strings.HasPrefix(findings[0].Message, tt.want+" :") {
+				t.Errorf("problèmes : %+v, attendu un message qui commence par %q", findings, tt.want)
+			}
+		})
+	}
+}
+
 func TestRulesAreDocumented(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range rule.All() {

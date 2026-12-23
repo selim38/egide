@@ -9,12 +9,12 @@ ALTER TABLE posts ALTER COLUMN view_count TYPE bigint;
 **À la place.** On change de colonne plutôt que de type, en plusieurs migrations :
 
 ```sql
-ALTER TABLE posts ADD COLUMN view_count_new bigint;
+ALTER TABLE posts ADD COLUMN view_total bigint;
 ```
 
-1. Ajouter la colonne du nouveau type, nullable et sans `DEFAULT` : c'est instantané.
+1. Ajouter la colonne du nouveau type, nullable et sans `DEFAULT` : c'est instantané. Lui donner d'emblée son nom définitif : la renommer à la fin casserait l'application qui la lit.
 2. Faire écrire les deux colonnes par l'application (ou par un trigger), puis recopier les lignes existantes par lots (`UPDATE … WHERE id BETWEEN …`), chaque lot dans sa propre transaction.
-3. Faire lire la nouvelle colonne par l'application, puis supprimer l'ancienne et renommer la nouvelle.
+3. Faire lire la nouvelle colonne par l'application, puis supprimer l'ancienne dans une migration suivante ([`nom-encore-utilise`](nom-encore-utilise.md)).
 
 C'est plus long à écrire, mais aucune étape ne garde la table fermée plus d'un instant.
 

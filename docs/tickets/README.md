@@ -12,7 +12,7 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 006 | [Règle : `ADD CONSTRAINT … CHECK` sans `NOT VALID`](006-check-not-valid.md) | Terminé |
 | 007 | [Règle : `ALTER COLUMN … SET NOT NULL` sans contrainte `CHECK` validée](007-set-not-null.md) | Terminé |
 | 008 | [Règle : changement de type de colonne qui réécrit la table](008-changement-de-type.md) | Terminé |
-| 009 | Règle : `DROP COLUMN` et `RENAME` qui cassent l'application encore déployée | À faire |
+| 009 | [Règle : `DROP COLUMN` et `RENAME` qui cassent l'application encore déployée](009-nom-encore-utilise.md) | Terminé |
 | 010 | Règle : `DROP INDEX` sans `CONCURRENTLY` | À faire |
 | 011 | Règle : verrou fort sans `lock_timeout` | À faire |
 | 012 | Sortie JSON (`--format json`) | À faire |
@@ -22,3 +22,4 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 016 | Binaires précompilés à chaque version (sans compilateur C côté utilisateur) | À faire |
 | 017 | [Exemples du README, des fiches et des tests dans un domaine neutre (publication d'articles)](017-exemples-neutres.md) | Terminé |
 | 018 | Règle : `ADD CONSTRAINT … UNIQUE` ou `PRIMARY KEY` sans index construit au préalable (`USING INDEX`) | À faire |
+| 019 | `nom-encore-utilise` : signaler aussi `DROP TABLE` | À faire |

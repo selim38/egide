@@ -28,6 +28,7 @@ func All() []Rule {
 		CheckWithoutNotValid,
 		SetNotNullWithoutCheck,
 		ColumnTypeChange,
+		NameStillInUse,
 	}
 }
 
