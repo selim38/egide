@@ -1,6 +1,6 @@
 # 010 · Suppression d'index sans `CONCURRENTLY`
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 Supprimer un index est presque instantané, donc personne ne s'en méfie. Mais `DROP INDEX` demande un

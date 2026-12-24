@@ -19,7 +19,7 @@ migrations/0042_statut_articles.sql:10: index-non-concurrent
 
 Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
 
-Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui sept règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui huit règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
 
 ## Essayer
 
@@ -43,6 +43,7 @@ Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un p
 | [`set-not-null-sans-check`](docs/regles/set-not-null-sans-check.md) | Un `SET NOT NULL` qui bloque lectures et écritures pendant que PostgreSQL relit toute la table |
 | [`changement-de-type`](docs/regles/changement-de-type.md) | Un `ALTER COLUMN … TYPE` qui bloque lectures et écritures pendant que PostgreSQL réécrit la table et ses index |
 | [`nom-encore-utilise`](docs/regles/nom-encore-utilise.md) | Un `DROP COLUMN` ou un `RENAME` qui casse la version de l'application encore en service |
+| [`suppression-index-non-concurrente`](docs/regles/suppression-index-non-concurrente.md) | Un `DROP INDEX` qui, en attendant son verrou, met en file toutes les requêtes sur la table |
 
 Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle.
 
