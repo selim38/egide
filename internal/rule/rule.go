@@ -29,12 +29,15 @@ func All() []Rule {
 		SetNotNullWithoutCheck,
 		ColumnTypeChange,
 		NameStillInUse,
+		NonConcurrentDropIndex,
 	}
 }
 
 // Context porte ce que les instructions précédentes du même fichier ont établi.
 type Context struct {
 	created map[string]struct{}
+	// indexesOnCreated liste les index posés sur une table créée dans le fichier.
+	indexesOnCreated map[string]struct{}
 	// notValidChecks retient les CHECK (colonne IS NOT NULL) posés NOT VALID, en attente de
 	// validation : « table.contrainte » → colonne.
 	notValidChecks map[string]string
@@ -45,9 +48,10 @@ type Context struct {
 // NewContext crée le contexte d'un fichier.
 func NewContext() *Context {
 	return &Context{
-		created:        map[string]struct{}{},
-		notValidChecks: map[string]string{},
-		provenNotNull:  map[string]struct{}{},
+		created:          map[string]struct{}{},
+		indexesOnCreated: map[string]struct{}{},
+		notValidChecks:   map[string]string{},
+		provenNotNull:    map[string]struct{}{},
 	}
 }
 
@@ -55,6 +59,10 @@ func NewContext() *Context {
 func (c *Context) Observe(stmt *pg_query.Node) {
 	if create := stmt.GetCreateStmt(); create != nil {
 		c.created[tableKey(create.GetRelation())] = struct{}{}
+	}
+	if index := stmt.GetIndexStmt(); index != nil && c.CreatedHere(index.GetRelation()) {
+		// Un index vit toujours dans le schéma de sa table.
+		c.indexesOnCreated[qualify(index.GetRelation().GetSchemaname(), index.GetIdxname())] = struct{}{}
 	}
 	if alter := stmt.GetAlterTableStmt(); alter != nil && alter.GetObjtype() == pg_query.ObjectType_OBJECT_TABLE {
 		table := tableKey(alter.GetRelation())
@@ -133,12 +141,22 @@ func (c *Context) CreatedHere(table *pg_query.RangeVar) bool {
 	return ok
 }
 
-// tableKey identifie une table. Sans schéma explicite, on suppose « public » : Égide lit un
-// fichier, il ne connaît pas le search_path de la base.
+// IndexOnTableCreatedHere indique si l'index a été créé par ce fichier sur une table elle aussi créée ici.
+func (c *Context) IndexOnTableCreatedHere(schema, name string) bool {
+	_, ok := c.indexesOnCreated[qualify(schema, name)]
+	return ok
+}
+
+// tableKey identifie une table.
 func tableKey(table *pg_query.RangeVar) string {
-	schema := table.GetSchemaname()
+	return qualify(table.GetSchemaname(), table.GetRelname())
+}
+
+// qualify complète un nom. Sans schéma explicite, on suppose « public » : Égide lit un fichier, il ne
+// connaît pas le search_path de la base.
+func qualify(schema, name string) string {
 	if schema == "" {
 		schema = "public"
 	}
-	return schema + "." + table.GetRelname()
+	return schema + "." + name
 }
