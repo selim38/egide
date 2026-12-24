@@ -251,6 +251,32 @@ func TestNameStillInUseMessages(t *testing.T) {
 	}
 }
 
+func TestNonConcurrentDropIndex(t *testing.T) {
+	const newTable = "CREATE TABLE posts (id int);\nCREATE INDEX idx ON posts (id);\n"
+	tests := []struct {
+		name string
+		sql  string
+		want []int
+	}{
+		{"suppression simple", "DROP INDEX posts_status_idx;", []int{1}},
+		{"if exists", "DROP INDEX IF EXISTS posts_status_idx;", []int{1}},
+		{"concurrente", "DROP INDEX CONCURRENTLY posts_status_idx;", nil},
+		{"deux index", "DROP INDEX posts_status_idx, posts_slug_idx;", []int{1, 1}},
+		{"index et table créés dans le fichier", newTable + "DROP INDEX idx;", nil},
+		{"schéma explicite d'un seul côté", newTable + "DROP INDEX public.idx;", nil},
+		{"même nom dans un autre schéma", newTable + "DROP INDEX blog.idx;", []int{3}},
+		{"deux index dont un créé dans le fichier", newTable + "DROP INDEX idx, posts_slug_idx;", []int{3}},
+		{"index créé dans le fichier sur une table existante", "CREATE INDEX CONCURRENTLY idx ON posts (id);\nDROP INDEX idx;", []int{2}},
+		{"suppression d'une vue", "DROP VIEW recent_posts;", nil},
+		{"autre instruction", "CREATE INDEX idx ON posts (id);", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.NonConcurrentDropIndex, tt.sql), tt.want)
+		})
+	}
+}
+
 func TestRulesAreDocumented(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range rule.All() {
