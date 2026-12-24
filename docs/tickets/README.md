@@ -13,7 +13,7 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 007 | [Règle : `ALTER COLUMN … SET NOT NULL` sans contrainte `CHECK` validée](007-set-not-null.md) | Terminé |
 | 008 | [Règle : changement de type de colonne qui réécrit la table](008-changement-de-type.md) | Terminé |
 | 009 | [Règle : `DROP COLUMN` et `RENAME` qui cassent l'application encore déployée](009-nom-encore-utilise.md) | Terminé |
-| 010 | Règle : `DROP INDEX` sans `CONCURRENTLY` | À faire |
+| 010 | [Règle : `DROP INDEX` sans `CONCURRENTLY`](010-suppression-index.md) | En cours |
 | 011 | Règle : verrou fort sans `lock_timeout` | À faire |
 | 012 | Sortie JSON (`--format json`) | À faire |
 | 013 | Lire un répertoire de migrations dans l'ordre | À faire |
