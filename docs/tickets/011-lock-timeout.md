@@ -1,6 +1,6 @@
 # 011 · Verrou fort sans `lock_timeout`
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 Toutes les façons sûres que conseille Égide supposent un verrou « bref ». Bref à tenir, pas à obtenir :

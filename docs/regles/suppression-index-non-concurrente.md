@@ -16,4 +16,4 @@ PostgreSQL attend toujours les transactions en cours, mais sans bloquer personne
 
 **Ce que la règle ne signale pas.** Un index créé plus haut dans le même fichier sur une table elle aussi créée dans ce fichier : aucune requête ne s'en sert encore.
 
-**Ce qu'elle ne voit pas.** `DROP INDEX` ne nomme pas la table. Si elle est partitionnée, `CONCURRENTLY` est refusé par PostgreSQL : borner l'attente avec `SET lock_timeout`, puis déclarer l'exemption.
+**Ce qu'elle ne voit pas.** `DROP INDEX` ne nomme pas la table. Si elle est partitionnée, `CONCURRENTLY` est refusé par PostgreSQL : borner l'attente avec `SET lock_timeout` ([`verrou-sans-lock-timeout`](verrou-sans-lock-timeout.md)), puis déclarer l'exemption.
