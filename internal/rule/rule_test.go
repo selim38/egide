@@ -277,6 +277,56 @@ func TestNonConcurrentDropIndex(t *testing.T) {
 	}
 }
 
+func TestLockWithoutTimeout(t *testing.T) {
+	const alter = "ALTER TABLE posts ADD COLUMN note text;"
+	tests := []struct {
+		name string
+		sql  string
+		want []int
+	}{
+		// Ce qui demande un verrou fort.
+		{"alter table", alter, []int{1}},
+		{"clé étrangère, même not valid", "ALTER TABLE posts ADD FOREIGN KEY (author_id) REFERENCES authors NOT VALID;", []int{1}},
+		{"une commande faible et une forte", "ALTER TABLE posts VALIDATE CONSTRAINT c, DROP CONSTRAINT d;", []int{1}},
+		{"table renommée", "ALTER TABLE posts RENAME TO articles;", []int{1}},
+		{"colonne renommée", "ALTER TABLE posts RENAME COLUMN body TO content;", []int{1}},
+		{"contrainte renommée", "ALTER TABLE posts RENAME CONSTRAINT c TO d;", []int{1}},
+		{"deux tables supprimées", "DROP TABLE posts, blog.authors;", []int{1, 1}},
+		{"tables vidées", "TRUNCATE posts, authors;", []int{1, 1}},
+		{"partition détachée", "ALTER TABLE posts DETACH PARTITION posts_2025;", []int{1}},
+
+		// Ce qui n'en demande pas, ou relève d'une autre règle.
+		{"validation d'une contrainte", "ALTER TABLE posts VALIDATE CONSTRAINT c;", nil},
+		{"statistiques et paramètres", "ALTER TABLE posts ALTER COLUMN body SET STATISTICS 500, SET (fillfactor = 80);", nil},
+		{"partition détachée sans bloquer", "ALTER TABLE posts DETACH PARTITION posts_2025 CONCURRENTLY;", nil},
+		{"index", "CREATE INDEX idx ON posts (id);\nDROP INDEX idx;", nil},
+		{"index et vue renommés", "ALTER INDEX a RENAME TO b;\nALTER VIEW v RENAME COLUMN a TO b;", nil},
+		{"vue supprimée", "DROP VIEW recent_posts;", nil},
+		{"table créée dans le fichier", "CREATE TABLE posts (id int);\n" + alter + "\nTRUNCATE posts;\nDROP TABLE public.posts;", nil},
+
+		// Ce qui borne l'attente.
+		{"lock_timeout", "SET lock_timeout = '5s';\n" + alter + "\n" + alter, nil},
+		{"lock_timeout en millisecondes", "SET lock_timeout TO 5000;\n" + alter, nil},
+		{"statement_timeout borne aussi l'attente", "SET statement_timeout = '30s';\n" + alter, nil},
+		{"posé trop tard", alter + "\nSET lock_timeout = '5s';", []int{1}},
+		{"autre réglage", "SET search_path = blog;\n" + alter, []int{2}},
+		{"zéro désactive", "SET lock_timeout = 0;\n" + alter, []int{2}},
+		{"zéro avec unité", "SET lock_timeout = '0ms';\n" + alter, []int{2}},
+		{"dix secondes ne valent pas zéro", "SET lock_timeout = '10s';\n" + alter, nil},
+		{"reset", "SET lock_timeout = '5s';\nRESET lock_timeout;\n" + alter, []int{3}},
+		{"set to default", "SET lock_timeout = '5s';\nSET lock_timeout TO DEFAULT;\n" + alter, []int{3}},
+		{"reset all", "SET lock_timeout = '5s';\nRESET ALL;\n" + alter, []int{3}},
+		{"set local dans sa transaction", "BEGIN;\nSET LOCAL lock_timeout = '5s';\n" + alter + "\nCOMMIT;", nil},
+		{"set local après la transaction", "BEGIN;\nSET LOCAL lock_timeout = '5s';\nCOMMIT;\n" + alter, []int{4}},
+		{"set survit à la transaction", "BEGIN;\nSET lock_timeout = '5s';\nCOMMIT;\n" + alter, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.LockWithoutTimeout, tt.sql), tt.want)
+		})
+	}
+}
+
 func TestRulesAreDocumented(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range rule.All() {
