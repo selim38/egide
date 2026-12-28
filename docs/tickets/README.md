@@ -14,7 +14,7 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 008 | [Règle : changement de type de colonne qui réécrit la table](008-changement-de-type.md) | Terminé |
 | 009 | [Règle : `DROP COLUMN` et `RENAME` qui cassent l'application encore déployée](009-nom-encore-utilise.md) | Terminé |
 | 010 | [Règle : `DROP INDEX` sans `CONCURRENTLY`](010-suppression-index.md) | Terminé |
-| 011 | Règle : verrou fort sans `lock_timeout` | À faire |
+| 011 | [Règle : verrou fort sans `lock_timeout`](011-lock-timeout.md) | Terminé |
 | 012 | Sortie JSON (`--format json`) | À faire |
 | 013 | Lire un répertoire de migrations dans l'ordre | À faire |
 | 014 | Annotations GitHub dans la *pull request* (`--format github`) | À faire |

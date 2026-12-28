@@ -10,16 +10,20 @@ migrations/0042_statut_articles.sql:8: colonne-not-null-sans-defaut
   ADD COLUMN "status" NOT NULL sans DEFAULT sur "posts" : la migration échoue dès que la table contient une ligne.
   → Donner un DEFAULT à la colonne, ou la créer nullable, la remplir par lots, puis poser NOT NULL en deux temps (règle set-not-null-sans-check).
 
+migrations/0042_statut_articles.sql:8: verrou-sans-lock-timeout
+  ALTER TABLE sur "posts" sans lock_timeout : tant qu'une transaction en cours le fait attendre, les requêtes qui arrivent sur la table attendent derrière lui, sans limite de durée.
+  → Commencer la migration par SET lock_timeout = '5s' : si le verrou n'arrive pas à temps, elle échoue, les requêtes repartent, et on la relance.
+
 migrations/0042_statut_articles.sql:10: index-non-concurrent
   CREATE INDEX sur "posts" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.
   → Utiliser CREATE INDEX CONCURRENTLY, dans une migration sans transaction.
 
-2 problèmes dans 1 fichier.
+3 problèmes dans 1 fichier.
 ```
 
 Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
 
-Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui huit règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui neuf règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
 
 ## Essayer
 
@@ -44,8 +48,9 @@ Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un p
 | [`changement-de-type`](docs/regles/changement-de-type.md) | Un `ALTER COLUMN … TYPE` qui bloque lectures et écritures pendant que PostgreSQL réécrit la table et ses index |
 | [`nom-encore-utilise`](docs/regles/nom-encore-utilise.md) | Un `DROP COLUMN` ou un `RENAME` qui casse la version de l'application encore en service |
 | [`suppression-index-non-concurrente`](docs/regles/suppression-index-non-concurrente.md) | Un `DROP INDEX` qui, en attendant son verrou, met en file toutes les requêtes sur la table |
+| [`verrou-sans-lock-timeout`](docs/regles/verrou-sans-lock-timeout.md) | Un `ALTER TABLE`, un `DROP TABLE` ou un `TRUNCATE` qui attend son verrou sans limite, et toute l'application derrière lui |
 
-Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle.
+Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle. Les fiches montrent chacune un seul problème : `SET lock_timeout` y est sous-entendu.
 
 ## Accepter un risque
 
@@ -90,6 +95,7 @@ Les conventions du projet tiennent en une page : [CONTRIBUTING.md](CONTRIBUTING.
 
 - **Un fichier à la fois** : une table créée par une migration précédente du même lot est considérée comme existante. Lire un répertoire entier, dans l'ordre, est prévu.
 - **Pas de connexion à la base** : Égide ignore la taille réelle des tables et le type actuel des colonnes. Il signale le risque, pas sa durée, et signale aussi un changement de type qui ne réécrirait pas la table (agrandir un `varchar`) : l'exemption sert à le déclarer.
+- **Pas de lecture de la configuration** : un `lock_timeout` posé par l'outil de migration ou sur le rôle PostgreSQL n'est pas vu, il faut l'écrire dans le fichier.
 - **Pas de lecture du code de l'application** : Égide signale toute colonne supprimée, même celle que plus personne ne lit. L'exemption, avec sa raison, dit au relecteur que l'ancienne version n'est plus en service.
 - **Exemption par instruction seulement** : le commentaire doit être un `--` seul sur sa ligne (pas un bloc `/* */`), et il n'existe pas d'exemption pour un fichier entier.
 - **Schéma par défaut** : sans schéma explicite, une table est supposée dans `public`.

@@ -2,7 +2,12 @@
 // dans docs/regles.
 package rule
 
-import pg_query "github.com/pganalyze/pg_query_go/v6"
+import (
+	"maps"
+	"strings"
+
+	pg_query "github.com/pganalyze/pg_query_go/v6"
+)
 
 // Rule examine une instruction et renvoie les problèmes qu'elle y trouve.
 type Rule struct {
@@ -30,6 +35,7 @@ func All() []Rule {
 		ColumnTypeChange,
 		NameStillInUse,
 		NonConcurrentDropIndex,
+		LockWithoutTimeout,
 	}
 }
 
@@ -43,6 +49,9 @@ type Context struct {
 	notValidChecks map[string]string
 	// provenNotNull liste les colonnes qu'une contrainte validée garantit non nulles : « table.colonne ».
 	provenNotNull map[string]struct{}
+	// waitLimits liste les réglages en vigueur qui bornent l'attente d'un verrou ; la valeur est vraie s'il a
+	// été posé par SET LOCAL, donc jusqu'à la fin de la transaction.
+	waitLimits map[string]bool
 }
 
 // NewContext crée le contexte d'un fichier.
@@ -52,6 +61,7 @@ func NewContext() *Context {
 		indexesOnCreated: map[string]struct{}{},
 		notValidChecks:   map[string]string{},
 		provenNotNull:    map[string]struct{}{},
+		waitLimits:       map[string]bool{},
 	}
 }
 
@@ -70,6 +80,46 @@ func (c *Context) Observe(stmt *pg_query.Node) {
 			c.observeConstraintCommand(table, node.GetAlterTableCmd())
 		}
 	}
+	if set := stmt.GetVariableSetStmt(); set != nil {
+		c.observeSetting(set)
+	}
+	switch stmt.GetTransactionStmt().GetKind() {
+	case pg_query.TransactionStmtKind_TRANS_STMT_COMMIT, pg_query.TransactionStmtKind_TRANS_STMT_ROLLBACK:
+		maps.DeleteFunc(c.waitLimits, func(_ string, local bool) bool { return local })
+	default:
+	}
+}
+
+// observeSetting suit lock_timeout et statement_timeout : le second borne toute l'instruction, donc aussi
+// l'attente de son verrou. Les autres réglages sont sans effet ici.
+func (c *Context) observeSetting(set *pg_query.VariableSetStmt) {
+	if set.GetKind() == pg_query.VariableSetKind_VAR_RESET_ALL {
+		clear(c.waitLimits)
+		return
+	}
+	if name := set.GetName(); name == "lock_timeout" || name == "statement_timeout" {
+		// Remise à la valeur par défaut, ou 0 : PostgreSQL attend sans limite.
+		if set.GetKind() != pg_query.VariableSetKind_VAR_SET_VALUE || isZeroDuration(set.GetArgs()) {
+			delete(c.waitLimits, name)
+			return
+		}
+		c.waitLimits[name] = set.GetIsLocal()
+	}
+}
+
+// LockWaitBounded indique si un réglage posé plus haut dans le fichier borne l'attente d'un verrou.
+func (c *Context) LockWaitBounded() bool { return len(c.waitLimits) > 0 }
+
+// isZeroDuration reconnaît 0, '0' et '0ms', qui désactivent un délai.
+func isZeroDuration(args []*pg_query.Node) bool {
+	if len(args) != 1 {
+		return false
+	}
+	value := args[0].GetAConst()
+	if text := value.GetSval().GetSval(); text != "" {
+		return strings.Trim(text, "0 abcdefghijklmnopqrstuvwxyz") == ""
+	}
+	return value.GetIval().GetIval() == 0
 }
 
 // observeConstraintCommand suit les CHECK (colonne IS NOT NULL) : posé valide, il prouve tout de suite
