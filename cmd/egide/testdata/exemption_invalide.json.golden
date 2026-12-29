@@ -1,0 +1,19 @@
+{
+  "files": 1,
+  "findings": [
+    {
+      "file": "testdata/exemption_invalide.sql",
+      "line": 1,
+      "rule": "exemption-invalide",
+      "message": "Exemption de \"index-non-concurrent\" sans raison : le relecteur doit savoir pourquoi le risque est accepté.",
+      "advice": "Écrire « -- egide:ignore <règle> <raison> », seul sur sa ligne, au-dessus de l'instruction."
+    },
+    {
+      "file": "testdata/exemption_invalide.sql",
+      "line": 2,
+      "rule": "index-non-concurrent",
+      "message": "CREATE INDEX sur \"countries\" sans CONCURRENTLY : les écritures sur la table sont bloquées pendant toute la construction de l'index.",
+      "advice": "Utiliser CREATE INDEX CONCURRENTLY, dans une migration sans transaction."
+    }
+  ]
+}

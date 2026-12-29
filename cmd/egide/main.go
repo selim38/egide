@@ -2,6 +2,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -19,7 +20,7 @@ const (
 	exitError    = 2
 )
 
-const usage = `Usage : egide <migration.sql>...
+const usage = `Usage : egide [--format text|json] <migration.sql>...
 
 Vérifie des migrations PostgreSQL et signale celles qui bloqueraient la production.
 
@@ -29,18 +30,36 @@ Pour accepter un risque, écrire au-dessus de l'instruction :
 Codes de sortie : 0 rien à signaler, 1 au moins un problème, 2 fichier illisible ou SQL invalide.
 `
 
+// formats associe chaque valeur de --format à son rapport.
+var formats = map[string]func(io.Writer, []lint.Finding, int) error{
+	"text": report.Text,
+	"json": report.JSON,
+}
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		_, _ = fmt.Fprint(stderr, usage)
+	flags := flag.NewFlagSet("egide", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { _, _ = fmt.Fprint(stderr, usage) }
+	format := flags.String("format", "text", "")
+	if err := flags.Parse(args); err != nil {
+		return exitError // flag a déjà affiché l'erreur et l'usage
+	}
+	write, ok := formats[*format]
+	if !ok {
+		return fail(stderr, fmt.Errorf("format inconnu %q (connus : text, json)", *format))
+	}
+	paths := flags.Args()
+	if len(paths) == 0 {
+		flags.Usage()
 		return exitError
 	}
 
 	var findings []lint.Finding
-	for _, path := range args {
+	for _, path := range paths {
 		sql, err := os.ReadFile(path)
 		if err != nil {
 			return fail(stderr, err)
@@ -52,7 +71,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		findings = append(findings, lint.Run(file, rule.All())...)
 	}
 
-	if err := report.Text(stdout, findings, len(args)); err != nil {
+	if err := write(stdout, findings, len(paths)); err != nil {
 		return fail(stderr, err)
 	}
 	if len(findings) > 0 {
