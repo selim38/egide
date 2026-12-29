@@ -1,6 +1,6 @@
 # 012 · Sortie JSON
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 Le rapport est écrit pour un humain. Un script qui veut compter les problèmes par règle, ou les publier
