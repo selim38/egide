@@ -36,6 +36,14 @@ egide migrations/*.sql
 
 Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un problème, `2` fichier illisible ou SQL invalide.
 
+Pour un script, `--format json`, placé avant les fichiers, écrit le même rapport en un seul document. Par exemple, le nombre de problèmes par règle :
+
+```bash
+egide --format json migrations/*.sql | jq '.findings | group_by(.rule) | map({(.[0].rule): length}) | add'
+```
+
+Le document contient `files` (nombre de fichiers vérifiés) et `findings`, une liste d'objets `file`, `line`, `rule`, `message`, `advice`. Ces noms et les identifiants de règles sont stables ; le texte de `message` et de `advice` peut être reformulé.
+
 ## Règles
 
 | Règle | Ce qu'elle arrête |
@@ -81,7 +89,7 @@ flowchart LR
 | [`internal/migration`](internal/migration) | Découpe le fichier en instructions avec l'analyseur de PostgreSQL lui-même, pas avec des expressions régulières ([ADR 001](docs/adr/001-analyseur-postgresql.md)) |
 | [`internal/rule`](internal/rule) | Les règles. Chacune est une fonction pure sur une instruction, donc testable en une ligne de SQL |
 | [`internal/lint`](internal/lint) | Applique les règles en retenant ce que le fichier a déjà créé, et tient compte des exemptions |
-| [`internal/report`](internal/report) | Met en forme le résultat |
+| [`internal/report`](internal/report) | Met en forme le résultat, en texte ou en JSON |
 
 ## Développer
 
