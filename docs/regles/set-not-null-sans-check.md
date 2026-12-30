@@ -24,10 +24,10 @@ ALTER TABLE posts ALTER COLUMN status SET NOT NULL;
 
 devient instantané, et la contrainte `CHECK`, devenue redondante, peut être supprimée (`DROP CONSTRAINT`). Si des lignes ont encore une valeur nulle, la validation échoue sans rien bloquer : on les remplit, puis on relance.
 
-**Ce que la règle ne signale pas.** Une table créée plus haut dans le même fichier, et un `SET NOT NULL` précédé, dans le même fichier, d'un `CHECK (colonne IS NOT NULL)` validé : ajouté sans `NOT VALID`, ou ajouté `NOT VALID` puis `VALIDATE CONSTRAINT`. Une contrainte jamais validée, ou portant sur une autre colonne, ne compte pas.
+**Ce que la règle ne signale pas.** Une table créée plus haut dans le même fichier, et un `SET NOT NULL` précédé, dans le même fichier ou dans une migration lue avant lui, d'un `CHECK (colonne IS NOT NULL)` validé : ajouté sans `NOT VALID`, ou ajouté `NOT VALID` puis `VALIDATE CONSTRAINT`. Une contrainte jamais validée, portant sur une autre colonne, ou supprimée entre-temps, ne compte pas.
 
 **Ce qu'elle ne voit pas.**
-- Une contrainte posée dans une migration précédente : Égide lit un fichier à la fois, il signale donc un `SET NOT NULL` qui était déjà sûr (l'[exemption](../../README.md#accepter-un-risque) sert à ça).
+- Une contrainte posée dans une migration qu'on ne lui donne pas : vérifier le répertoire entier (`egide migrations/`) plutôt que le seul fichier du `SET NOT NULL`.
 - Une condition équivalente mais écrite autrement (`CHECK (NOT (status IS NULL))`, ou `CHECK (status IS NOT NULL AND …)`) : seule la forme exacte `colonne IS NOT NULL` est reconnue.
 - La version de PostgreSQL : avant la 12, la contrainte ne dispense de rien.
 - Un `VALIDATE CONSTRAINT` placé dans la même transaction que l'ajout, comme pour les autres règles de contraintes.

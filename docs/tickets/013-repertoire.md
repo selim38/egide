@@ -1,6 +1,6 @@
 # 013 · Lire un répertoire de migrations dans l'ordre
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 Égide conseille de rendre une colonne obligatoire en plusieurs migrations : poser un `CHECK`, le valider,

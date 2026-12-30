@@ -31,15 +31,17 @@ Prérequis : Go 1.27 et un compilateur C (l'analyseur de PostgreSQL est embarqu�
 
 ```bash
 go install github.com/selim38/egide/cmd/egide@latest
-egide migrations/*.sql
+egide migrations/
 ```
 
-Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un problème, `2` fichier illisible ou SQL invalide.
+Un répertoire est lu dans l'ordre des migrations (`2_…` avant `10_…`), sous-répertoires compris, sans les fichiers d'annulation `.down.sql`. On peut aussi nommer des fichiers : ils sont lus dans l'ordre donné.
+
+Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un problème, `2` fichier illisible, SQL invalide ou répertoire sans migration.
 
 Pour un script, `--format json`, placé avant les fichiers, écrit le même rapport en un seul document. Par exemple, le nombre de problèmes par règle :
 
 ```bash
-egide --format json migrations/*.sql | jq '.findings | group_by(.rule) | map({(.[0].rule): length}) | add'
+egide --format json migrations/ | jq '.findings | group_by(.rule) | map({(.[0].rule): length}) | add'
 ```
 
 Le document contient `files` (nombre de fichiers vérifiés) et `findings`, une liste d'objets `file`, `line`, `rule`, `message`, `advice`. Ces noms et les identifiants de règles sont stables ; le texte de `message` et de `advice` peut être reformulé.
@@ -59,6 +61,8 @@ Le document contient `files` (nombre de fichiers vérifiés) et `findings`, une 
 | [`verrou-sans-lock-timeout`](docs/regles/verrou-sans-lock-timeout.md) | Un `ALTER TABLE`, un `DROP TABLE` ou un `TRUNCATE` qui attend son verrou sans limite, et toute l'application derrière lui |
 
 Une table créée dans le même fichier est vide et inconnue de l'application : Égide ne signale rien sur elle. Les fiches montrent chacune un seul problème : `SET lock_timeout` y est sous-entendu.
+
+D'une migration à la suivante, Égide retient ce qui est écrit dans la base : un `CHECK (colonne IS NOT NULL)` validé dans l'une rend sûr le `SET NOT NULL` d'une autre. Il ne retient pas qu'une table vient d'être créée : la migration suivante a pu être écrite un an plus tard, sur une table pleine.
 
 ## Accepter un risque
 
@@ -86,9 +90,9 @@ flowchart LR
 
 | Paquet | Rôle |
 |---|---|
-| [`internal/migration`](internal/migration) | Découpe le fichier en instructions avec l'analyseur de PostgreSQL lui-même, pas avec des expressions régulières ([ADR 001](docs/adr/001-analyseur-postgresql.md)) |
+| [`internal/migration`](internal/migration) | Trouve les migrations, dans l'ordre, et les découpe en instructions avec l'analyseur de PostgreSQL lui-même, pas avec des expressions régulières ([ADR 001](docs/adr/001-analyseur-postgresql.md)) |
 | [`internal/rule`](internal/rule) | Les règles. Chacune est une fonction pure sur une instruction, donc testable en une ligne de SQL |
-| [`internal/lint`](internal/lint) | Applique les règles en retenant ce que le fichier a déjà créé, et tient compte des exemptions |
+| [`internal/lint`](internal/lint) | Applique les règles en retenant ce que les instructions précédentes ont établi, et tient compte des exemptions |
 | [`internal/report`](internal/report) | Met en forme le résultat, en texte ou en JSON |
 
 ## Développer
@@ -101,7 +105,9 @@ Les conventions du projet tiennent en une page : [CONTRIBUTING.md](CONTRIBUTING.
 
 ## Limites assumées
 
-- **Un fichier à la fois** : une table créée par une migration précédente du même lot est considérée comme existante. Lire un répertoire entier, dans l'ordre, est prévu.
+- **Tout le répertoire est signalé** : sur un projet ancien, `egide migrations/` relève aussi les migrations déjà passées en production. Ne signaler que les nouvelles est prévu (ticket 020) ; d'ici là, nommer les fichiers à vérifier.
+- **Annulations dans le même fichier** : les sections `Down` de goose ou de dbmate sont lues comme la suite de la migration (ticket 021).
+- **Numéros à plusieurs parties** : `V1_1__…` (Flyway) est lu avant `V1__…`. Il faut alors nommer les fichiers dans l'ordre.
 - **Pas de connexion à la base** : Égide ignore la taille réelle des tables et le type actuel des colonnes. Il signale le risque, pas sa durée, et signale aussi un changement de type qui ne réécrirait pas la table (agrandir un `varchar`) : l'exemption sert à le déclarer.
 - **Pas de lecture de la configuration** : un `lock_timeout` posé par l'outil de migration ou sur le rôle PostgreSQL n'est pas vu, il faut l'écrire dans le fichier.
 - **Pas de lecture du code de l'application** : Égide signale toute colonne supprimée, même celle que plus personne ne lit. L'exemption, avec sa raison, dit au relecteur que l'ancienne version n'est plus en service.
