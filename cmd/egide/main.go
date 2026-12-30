@@ -20,9 +20,10 @@ const (
 	exitError    = 2
 )
 
-const usage = `Usage : egide [--format text|json] <migration.sql>...
+const usage = `Usage : egide [--format text|json] <migration.sql ou répertoire>...
 
-Vérifie des migrations PostgreSQL et signale celles qui bloqueraient la production.
+Vérifie des migrations PostgreSQL et signale celles qui bloqueraient la production. Les fichiers sont lus
+dans l'ordre donné, ceux d'un répertoire dans l'ordre de leurs numéros.
 
 Pour accepter un risque, écrire au-dessus de l'instruction :
   -- egide:ignore <règle> <raison>
@@ -52,13 +53,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return fail(stderr, fmt.Errorf("format inconnu %q (connus : text, json)", *format))
 	}
-	paths := flags.Args()
-	if len(paths) == 0 {
+	if flags.NArg() == 0 {
 		flags.Usage()
 		return exitError
 	}
+	paths, err := migration.Find(flags.Args())
+	if err != nil {
+		return fail(stderr, err)
+	}
 
-	var findings []lint.Finding
+	files := make([]migration.File, 0, len(paths))
 	for _, path := range paths {
 		sql, err := os.ReadFile(path)
 		if err != nil {
@@ -68,10 +72,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, err)
 		}
-		findings = append(findings, lint.Run(file, rule.All())...)
+		files = append(files, file)
 	}
 
-	if err := write(stdout, findings, len(paths)); err != nil {
+	findings := lint.Run(files, rule.All())
+	if err := write(stdout, findings, len(files)); err != nil {
 		return fail(stderr, err)
 	}
 	if len(findings) > 0 {

@@ -9,15 +9,19 @@ import (
 	"github.com/selim38/egide/internal/rule"
 )
 
-// check applique une seule règle à un script et renvoie les lignes signalées.
-func check(t *testing.T, r rule.Rule, sql string) []int {
+// check applique une seule règle à des migrations qui se suivent et renvoie les lignes signalées.
+func check(t *testing.T, r rule.Rule, migrations ...string) []int {
 	t.Helper()
-	file, err := migration.Parse("test.sql", sql)
-	if err != nil {
-		t.Fatalf("Parse: %v", err)
+	files := make([]migration.File, 0, len(migrations))
+	for _, sql := range migrations {
+		file, err := migration.Parse("test.sql", sql)
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		files = append(files, file)
 	}
 	var lines []int
-	for _, finding := range lint.Run(file, []rule.Rule{r}) {
+	for _, finding := range lint.Run(files, []rule.Rule{r}) {
 		lines = append(lines, finding.Line)
 	}
 	return lines
@@ -111,7 +115,7 @@ func TestForeignKeyMessageNamesBothTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	findings := lint.Run(file, []rule.Rule{rule.ForeignKeyWithoutNotValid})
+	findings := lint.Run([]migration.File{file}, []rule.Rule{rule.ForeignKeyWithoutNotValid})
 	if len(findings) != 1 || !strings.Contains(findings[0].Message, `"comments"`) || !strings.Contains(findings[0].Message, `"posts"`) {
 		t.Errorf("problèmes : %+v, attendu un message qui nomme comments et posts", findings)
 	}
@@ -168,6 +172,56 @@ func TestSetNotNullWithoutCheck(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assertLines(t, check(t, rule.SetNotNullWithoutCheck, tt.sql), tt.want)
+		})
+	}
+}
+
+// Ce qu'une migration prouve vaut pour les suivantes, tant que rien ne l'a défait.
+func TestSetNotNullAcrossFiles(t *testing.T) {
+	const (
+		add      = "ALTER TABLE posts ADD CONSTRAINT status_not_null CHECK (status IS NOT NULL) NOT VALID;"
+		validate = "ALTER TABLE posts VALIDATE CONSTRAINT status_not_null;"
+		set      = "ALTER TABLE posts ALTER COLUMN status SET NOT NULL;"
+	)
+	flagged := []int{1}
+	tests := []struct {
+		name       string
+		migrations []string
+		want       []int
+	}{
+		{"check posé, validé, puis set not null", []string{add, validate, set}, nil},
+		{"check sans nom, validé sous le nom que PostgreSQL lui donne", []string{"ALTER TABLE posts ADD CHECK (status IS NOT NULL) NOT VALID;", "ALTER TABLE posts VALIDATE CONSTRAINT posts_status_check;", set}, nil},
+		{"check jamais validé", []string{add, set}, flagged},
+		{"validé trop tard", []string{add, set, validate}, flagged},
+		{"check supprimé", []string{add, validate, "ALTER TABLE posts DROP CONSTRAINT status_not_null;", set}, flagged},
+		{"autre check supprimé", []string{add, validate, "ALTER TABLE posts DROP CONSTRAINT autre;", set}, nil},
+		{"colonne supprimée puis recréée", []string{add, validate, "ALTER TABLE posts DROP COLUMN status;", "ALTER TABLE posts ADD COLUMN status text;", set}, flagged},
+		{"autre colonne supprimée", []string{add, validate, "ALTER TABLE posts DROP COLUMN note;", set}, nil},
+		{"colonne renommée, une autre prend son nom", []string{add, validate, "ALTER TABLE posts RENAME COLUMN status TO state;", "ALTER TABLE posts ADD COLUMN status text;", set}, flagged},
+		{"table supprimée, une autre prend son nom", []string{add, validate, "DROP TABLE posts;", "ALTER TABLE drafts RENAME TO posts;", set}, flagged},
+		{"table renommée, une autre prend son nom", []string{add, validate, "ALTER TABLE posts RENAME TO old_posts;", "ALTER TABLE drafts RENAME TO posts;", set}, flagged},
+		{"table créée dans une migration précédente : elle a pu se remplir", []string{"CREATE TABLE posts (status text);", set}, flagged},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, rule.SetNotNullWithoutCheck, tt.migrations...), tt.want)
+		})
+	}
+}
+
+// Un réglage de session et un index neuf ne valent que pour leur migration.
+func TestFileScopedFacts(t *testing.T) {
+	tests := []struct {
+		name       string
+		rule       rule.Rule
+		migrations []string
+	}{
+		{"lock_timeout", rule.LockWithoutTimeout, []string{"SET lock_timeout = '5s';", "ALTER TABLE posts ADD COLUMN note text;"}},
+		{"index sur une table neuve", rule.NonConcurrentDropIndex, []string{"CREATE TABLE posts (id int);\nCREATE INDEX idx ON posts (id);", "DROP INDEX idx;"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assertLines(t, check(t, tt.rule, tt.migrations...), []int{1})
 		})
 	}
 }
@@ -243,7 +297,7 @@ func TestNameStillInUseMessages(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			findings := lint.Run(file, []rule.Rule{rule.NameStillInUse})
+			findings := lint.Run([]migration.File{file}, []rule.Rule{rule.NameStillInUse})
 			if len(findings) != 1 || !strings.HasPrefix(findings[0].Message, tt.want+" :") {
 				t.Errorf("problèmes : %+v, attendu un message qui commence par %q", findings, tt.want)
 			}

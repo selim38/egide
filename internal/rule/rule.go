@@ -39,30 +39,41 @@ func All() []Rule {
 	}
 }
 
-// Context porte ce que les instructions précédentes du même fichier ont établi.
+// Context porte ce que les instructions précédentes ont établi, dans le même fichier ou dans ceux d'avant.
 type Context struct {
+	// notNullChecks retient, par table puis par nom, les contraintes CHECK (colonne IS NOT NULL). C'est la seule
+	// chose qui survit à un changement de fichier : elle est écrite dans la base.
+	notNullChecks map[string]map[string]notNullCheck
+
+	// Le reste ne vaut que pour le fichier en cours (voir NextFile).
 	created map[string]struct{}
 	// indexesOnCreated liste les index posés sur une table créée dans le fichier.
 	indexesOnCreated map[string]struct{}
-	// notValidChecks retient les CHECK (colonne IS NOT NULL) posés NOT VALID, en attente de
-	// validation : « table.contrainte » → colonne.
-	notValidChecks map[string]string
-	// provenNotNull liste les colonnes qu'une contrainte validée garantit non nulles : « table.colonne ».
-	provenNotNull map[string]struct{}
 	// waitLimits liste les réglages en vigueur qui bornent l'attente d'un verrou ; la valeur est vraie s'il a
 	// été posé par SET LOCAL, donc jusqu'à la fin de la transaction.
 	waitLimits map[string]bool
 }
 
-// NewContext crée le contexte d'un fichier.
+// notNullCheck est une contrainte CHECK (colonne IS NOT NULL). Elle ne prouve rien sur les lignes déjà là
+// tant qu'elle n'est pas validée.
+type notNullCheck struct {
+	column    string
+	validated bool
+}
+
+// NewContext crée le contexte d'une suite de migrations.
 func NewContext() *Context {
-	return &Context{
-		created:          map[string]struct{}{},
-		indexesOnCreated: map[string]struct{}{},
-		notValidChecks:   map[string]string{},
-		provenNotNull:    map[string]struct{}{},
-		waitLimits:       map[string]bool{},
-	}
+	c := &Context{notNullChecks: map[string]map[string]notNullCheck{}}
+	c.NextFile()
+	return c
+}
+
+// NextFile passe à la migration suivante. Elle a pu être écrite un an après la précédente : une table créée
+// avant elle est peut-être pleine, et les réglages de session (lock_timeout) sont perdus.
+func (c *Context) NextFile() {
+	c.created = map[string]struct{}{}
+	c.indexesOnCreated = map[string]struct{}{}
+	c.waitLimits = map[string]bool{}
 }
 
 // Observe enregistre l'effet d'une instruction ; à appeler après l'avoir vérifiée.
@@ -70,14 +81,14 @@ func (c *Context) Observe(stmt *pg_query.Node) {
 	if create := stmt.GetCreateStmt(); create != nil {
 		c.created[tableKey(create.GetRelation())] = struct{}{}
 	}
+	c.forgetReusableNames(stmt)
 	if index := stmt.GetIndexStmt(); index != nil && c.CreatedHere(index.GetRelation()) {
 		// Un index vit toujours dans le schéma de sa table.
 		c.indexesOnCreated[qualify(index.GetRelation().GetSchemaname(), index.GetIdxname())] = struct{}{}
 	}
 	if alter := stmt.GetAlterTableStmt(); alter != nil && alter.GetObjtype() == pg_query.ObjectType_OBJECT_TABLE {
-		table := tableKey(alter.GetRelation())
 		for _, node := range alter.GetCmds() {
-			c.observeConstraintCommand(table, node.GetAlterTableCmd())
+			c.observeConstraintCommand(alter.GetRelation(), node.GetAlterTableCmd())
 		}
 	}
 	if set := stmt.GetVariableSetStmt(); set != nil {
@@ -87,6 +98,19 @@ func (c *Context) Observe(stmt *pg_query.Node) {
 	case pg_query.TransactionStmtKind_TRANS_STMT_COMMIT, pg_query.TransactionStmtKind_TRANS_STMT_ROLLBACK:
 		maps.DeleteFunc(c.waitLimits, func(_ string, local bool) bool { return local })
 	default:
+	}
+}
+
+// forgetReusableNames oublie ce que l'on savait d'une table supprimée, ou renommée (elle, une colonne ou une
+// contrainte) : une autre peut reprendre son nom sans avoir ses garanties. Dans le doute, Égide signale.
+func (c *Context) forgetReusableNames(stmt *pg_query.Node) {
+	if rename := stmt.GetRenameStmt(); rename != nil {
+		delete(c.notNullChecks, tableKey(rename.GetRelation()))
+	}
+	if drop := stmt.GetDropStmt(); drop.GetRemoveType() == pg_query.ObjectType_OBJECT_TABLE {
+		for _, object := range drop.GetObjects() {
+			delete(c.notNullChecks, qualify(qualifiedName(object)))
+		}
 	}
 }
 
@@ -123,8 +147,10 @@ func isZeroDuration(args []*pg_query.Node) bool {
 }
 
 // observeConstraintCommand suit les CHECK (colonne IS NOT NULL) : posé valide, il prouve tout de suite
-// que la colonne n'a pas de NULL ; posé NOT VALID, il ne le prouve qu'une fois validé.
-func (c *Context) observeConstraintCommand(table string, cmd *pg_query.AlterTableCmd) {
+// que la colonne n'a pas de NULL ; posé NOT VALID, il ne le prouve qu'une fois validé ; supprimé, il ne
+// prouve plus rien.
+func (c *Context) observeConstraintCommand(table *pg_query.RangeVar, cmd *pg_query.AlterTableCmd) {
+	checks := c.notNullChecks[tableKey(table)]
 	switch cmd.GetSubtype() {
 	case pg_query.AlterTableType_AT_AddConstraint:
 		constraint := cmd.GetDef().GetConstraint()
@@ -132,15 +158,24 @@ func (c *Context) observeConstraintCommand(table string, cmd *pg_query.AlterTabl
 		if !ok {
 			return
 		}
-		if !constraint.GetSkipValidation() {
-			c.provenNotNull[table+"."+column] = struct{}{}
-		} else if constraint.GetConname() != "" {
-			c.notValidChecks[table+"."+constraint.GetConname()] = column
+		name := constraint.GetConname()
+		if name == "" {
+			name = table.GetRelname() + "_" + column + "_check" // le nom que PostgreSQL lui donne
 		}
+		if checks == nil {
+			checks = map[string]notNullCheck{}
+			c.notNullChecks[tableKey(table)] = checks
+		}
+		checks[name] = notNullCheck{column: column, validated: !constraint.GetSkipValidation()}
 	case pg_query.AlterTableType_AT_ValidateConstraint:
-		if column, ok := c.notValidChecks[table+"."+cmd.GetName()]; ok {
-			c.provenNotNull[table+"."+column] = struct{}{}
+		if check, ok := checks[cmd.GetName()]; ok {
+			check.validated = true
+			checks[cmd.GetName()] = check
 		}
+	case pg_query.AlterTableType_AT_DropConstraint:
+		delete(checks, cmd.GetName())
+	case pg_query.AlterTableType_AT_DropColumn: // PostgreSQL supprime la contrainte avec sa colonne
+		maps.DeleteFunc(checks, func(_ string, check notNullCheck) bool { return check.column == cmd.GetName() })
 	default:
 	}
 }
@@ -148,8 +183,12 @@ func (c *Context) observeConstraintCommand(table string, cmd *pg_query.AlterTabl
 // NotNullProven indique si une contrainte CHECK (colonne IS NOT NULL) déjà validée garantit que la colonne
 // n'a aucune valeur nulle : PostgreSQL pose alors NOT NULL sans relire la table.
 func (c *Context) NotNullProven(table *pg_query.RangeVar, column string) bool {
-	_, ok := c.provenNotNull[tableKey(table)+"."+column]
-	return ok
+	for _, check := range c.notNullChecks[tableKey(table)] {
+		if check.validated && check.column == column {
+			return true
+		}
+	}
+	return false
 }
 
 // notNullCheckColumn reconnaît exactement CHECK (colonne IS NOT NULL), la seule forme dont on est sûr
