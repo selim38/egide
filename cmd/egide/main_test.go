@@ -18,6 +18,7 @@ func TestRun(t *testing.T) {
 		{"migration dangereuse", []string{"testdata/dangereuse.sql"}, exitFindings, "testdata/dangereuse.golden", ""},
 		{"migration sûre", []string{"testdata/sure.sql"}, exitOK, "Aucun problème dans 1 fichier.\n", ""},
 		{"NOT NULL posé en deux temps", []string{"testdata/not_null_en_deux_temps.sql"}, exitOK, "Aucun problème dans 1 fichier.\n", ""},
+		{"NOT NULL posé en trois migrations, lues dans l'ordre des numéros", []string{"testdata/not_null_en_trois_migrations"}, exitOK, "Aucun problème dans 3 fichiers.\n", ""},
 		{"risque accepté par une exemption", []string{"testdata/exemptee.sql"}, exitOK, "Aucun problème dans 1 fichier.\n", ""},
 		{"exemption sans raison", []string{"testdata/exemption_invalide.sql"}, exitFindings, "testdata/exemption_invalide.golden", ""},
 		{"rapport JSON", []string{"--format", "json", "testdata/exemption_invalide.sql"}, exitFindings, "testdata/exemption_invalide.json.golden", ""},
@@ -27,6 +28,7 @@ func TestRun(t *testing.T) {
 		{"option inconnue", []string{"--formt", "json", "testdata/sure.sql"}, exitError, "", "Usage"},
 		{"SQL invalide", []string{"testdata/invalide.sql"}, exitError, "", "SQL invalide"},
 		{"fichier absent", []string{"testdata/absent.sql"}, exitError, "", "absent.sql"},
+		{"répertoire absent", []string{"testdata/absent"}, exitError, "", "testdata/absent"},
 		{"sans argument", nil, exitError, "", "Usage"},
 		{"option sans fichier", []string{"--format", "json"}, exitError, "", "Usage"},
 	}

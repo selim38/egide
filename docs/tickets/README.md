@@ -16,10 +16,12 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 010 | [Règle : `DROP INDEX` sans `CONCURRENTLY`](010-suppression-index.md) | Terminé |
 | 011 | [Règle : verrou fort sans `lock_timeout`](011-lock-timeout.md) | Terminé |
 | 012 | [Sortie JSON (`--format json`)](012-sortie-json.md) | Terminé |
-| 013 | Lire un répertoire de migrations dans l'ordre | À faire |
+| 013 | [Lire un répertoire de migrations dans l'ordre](013-repertoire.md) | Terminé |
 | 014 | Annotations GitHub dans la *pull request* (`--format github`) | À faire |
 | 015 | Fichier de configuration : règles désactivées, sévérités | À faire |
 | 016 | Binaires précompilés à chaque version (sans compilateur C côté utilisateur) | À faire |
 | 017 | [Exemples du README, des fiches et des tests dans un domaine neutre (publication d'articles)](017-exemples-neutres.md) | Terminé |
 | 018 | Règle : `ADD CONSTRAINT … UNIQUE` ou `PRIMARY KEY` sans index construit au préalable (`USING INDEX`) | À faire |
 | 019 | `nom-encore-utilise` : signaler aussi `DROP TABLE` | À faire |
+| 020 | Ne signaler que les nouvelles migrations, en lisant quand même les anciennes pour le contexte | À faire |
+| 021 | Ignorer les sections d'annulation écrites dans le même fichier (goose, dbmate) | À faire |

@@ -18,7 +18,7 @@ func run(t *testing.T, sql string) []string {
 		t.Fatalf("Parse: %v", err)
 	}
 	var got []string
-	for _, f := range lint.Run(file, rule.All()) {
+	for _, f := range lint.Run([]migration.File{file}, rule.All()) {
 		got = append(got, fmt.Sprintf("%d %s", f.Line, f.Rule))
 	}
 	return got
@@ -86,7 +86,7 @@ func TestExemptionMessages(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse: %v", err)
 			}
-			findings := lint.Run(file, rule.All())
+			findings := lint.Run([]migration.File{file}, rule.All())
 			if len(findings) != 1 || findings[0].Message != tt.want {
 				t.Errorf("problèmes : %+v, attendu le message %q", findings, tt.want)
 			}

@@ -1,4 +1,4 @@
-// Package lint applique les règles à une migration, instruction par instruction.
+// Package lint applique les règles à une suite de migrations, instruction par instruction.
 package lint
 
 import (
@@ -14,12 +14,22 @@ type Finding struct {
 	rule.Issue
 }
 
-// Run vérifie chaque instruction dans l'ordre du fichier : une règle voit ce que les
-// instructions précédentes ont créé, jamais les suivantes. Un commentaire
-// « -- egide:ignore <règle> <raison> » au-dessus d'une instruction y fait taire cette règle.
-func Run(file migration.File, rules []rule.Rule) []Finding {
+// Run vérifie les migrations dans l'ordre donné, qui doit être celui où elles s'appliquent : une règle
+// voit ce que les instructions précédentes ont établi, jamais les suivantes.
+func Run(files []migration.File, rules []rule.Rule) []Finding {
 	var findings []Finding
 	ctx := rule.NewContext()
+	for _, file := range files {
+		ctx.NextFile()
+		findings = append(findings, runFile(file, rules, ctx)...)
+	}
+	return findings
+}
+
+// runFile vérifie une migration. Un commentaire « -- egide:ignore <règle> <raison> » au-dessus d'une
+// instruction y fait taire cette règle.
+func runFile(file migration.File, rules []rule.Rule, ctx *rule.Context) []Finding {
+	var findings []Finding
 	for _, stmt := range file.Statements {
 		exemptions := readExemptions(stmt.Comments, rules)
 		var kept []Finding
