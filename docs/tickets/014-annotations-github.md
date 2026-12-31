@@ -1,6 +1,6 @@
 # 014 · Annotations GitHub dans la *pull request*
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 En CI, le rapport d'Égide est dans le journal du job. L'auteur de la *pull request* voit une croix rouge, ouvre

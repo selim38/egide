@@ -46,6 +46,32 @@ egide --format json migrations/ | jq '.findings | group_by(.rule) | map({(.[0].r
 
 Le document contient `files` (nombre de fichiers vérifiés) et `findings`, une liste d'objets `file`, `line`, `rule`, `message`, `advice`. Ces noms et les identifiants de règles sont stables ; le texte de `message` et de `advice` peut être reformulé.
 
+## Dans une *pull request* GitHub
+
+Avec `--format github`, chaque problème s'affiche aussi sur sa ligne, dans l'onglet des fichiers modifiés. Par exemple, dans `.github/workflows/migrations.yml` :
+
+```yaml
+name: Migrations
+on:
+  pull_request:
+    paths: ["migrations/**"]
+permissions:
+  contents: read
+jobs:
+  egide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: false # le dépôt vérifié n'est pas forcément écrit en Go
+      - run: go install github.com/selim38/egide/cmd/egide@latest
+      - run: egide --format github migrations/ # depuis la racine du dépôt : GitHub y cherche les fichiers
+```
+
+GitHub n'affiche que 10 annotations d'erreur par étape. Le rapport complet reste dans le journal du job.
+
 ## Règles
 
 | Règle | Ce qu'elle arrête |
@@ -93,7 +119,7 @@ flowchart LR
 | [`internal/migration`](internal/migration) | Trouve les migrations, dans l'ordre, et les découpe en instructions avec l'analyseur de PostgreSQL lui-même, pas avec des expressions régulières ([ADR 001](docs/adr/001-analyseur-postgresql.md)) |
 | [`internal/rule`](internal/rule) | Les règles. Chacune est une fonction pure sur une instruction, donc testable en une ligne de SQL |
 | [`internal/lint`](internal/lint) | Applique les règles en retenant ce que les instructions précédentes ont établi, et tient compte des exemptions |
-| [`internal/report`](internal/report) | Met en forme le résultat, en texte ou en JSON |
+| [`internal/report`](internal/report) | Met en forme le résultat : texte, JSON ou annotations GitHub |
 
 ## Développer
 
