@@ -24,6 +24,8 @@ func TestRun(t *testing.T) {
 		{"rapport JSON", []string{"--format", "json", "testdata/exemption_invalide.sql"}, exitFindings, "testdata/exemption_invalide.json.golden", ""},
 		{"rapport JSON sans problème : une liste vide, pas null", []string{"--format=json", "testdata/sure.sql"}, exitOK, "{\n  \"files\": 1,\n  \"findings\": []\n}\n", ""},
 		{"rapport JSON, erreur au second fichier : rien sur la sortie", []string{"--format", "json", "testdata/dangereuse.sql", "testdata/invalide.sql"}, exitError, "", "SQL invalide"},
+		{"annotations GitHub, après le rapport texte", []string{"--format", "github", "testdata/exemption_invalide.sql"}, exitFindings, "testdata/exemption_invalide.github.golden", ""},
+		{"annotations GitHub sans problème : aucune", []string{"--format", "github", "testdata/sure.sql"}, exitOK, "Aucun problème dans 1 fichier.\n", ""},
 		{"format inconnu, refusé avant de lire", []string{"--format", "xml", "testdata/absent.sql"}, exitError, "", "format inconnu \"xml\""},
 		{"option inconnue", []string{"--formt", "json", "testdata/sure.sql"}, exitError, "", "Usage"},
 		{"SQL invalide", []string{"testdata/invalide.sql"}, exitError, "", "SQL invalide"},

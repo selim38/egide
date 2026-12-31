@@ -20,7 +20,7 @@ const (
 	exitError    = 2
 )
 
-const usage = `Usage : egide [--format text|json] <migration.sql ou répertoire>...
+const usage = `Usage : egide [--format text|json|github] <migration.sql ou répertoire>...
 
 Vérifie des migrations PostgreSQL et signale celles qui bloqueraient la production. Les fichiers sont lus
 dans l'ordre donné, ceux d'un répertoire dans l'ordre de leurs numéros.
@@ -33,8 +33,9 @@ Codes de sortie : 0 rien à signaler, 1 au moins un problème, 2 fichier illisib
 
 // formats associe chaque valeur de --format à son rapport.
 var formats = map[string]func(io.Writer, []lint.Finding, int) error{
-	"text": report.Text,
-	"json": report.JSON,
+	"text":   report.Text,
+	"json":   report.JSON,
+	"github": report.GitHub,
 }
 
 func main() {
@@ -51,7 +52,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	write, ok := formats[*format]
 	if !ok {
-		return fail(stderr, fmt.Errorf("format inconnu %q (connus : text, json)", *format))
+		return fail(stderr, fmt.Errorf("format inconnu %q (connus : text, json, github)", *format))
 	}
 	if flags.NArg() == 0 {
 		flags.Usage()
