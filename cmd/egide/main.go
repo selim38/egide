@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 
+	"github.com/selim38/egide/internal/config"
 	"github.com/selim38/egide/internal/lint"
 	"github.com/selim38/egide/internal/migration"
 	"github.com/selim38/egide/internal/report"
@@ -28,7 +30,10 @@ dans l'ordre donné, ceux d'un répertoire dans l'ordre de leurs numéros.
 Pour accepter un risque, écrire au-dessus de l'instruction :
   -- egide:ignore <règle> <raison>
 
-Codes de sortie : 0 rien à signaler, 1 au moins un problème, 2 fichier illisible ou SQL invalide.
+Pour désactiver une règle dans tout le projet, écrire dans un fichier .egide, là où la commande est lancée :
+  ignore <règle> <raison>
+
+Codes de sortie : 0 rien à signaler, 1 au moins un problème, 2 fichier illisible, SQL ou .egide invalide.
 `
 
 // formats associe chaque valeur de --format à son rapport.
@@ -58,6 +63,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		flags.Usage()
 		return exitError
 	}
+	disabled, err := config.Load(config.FileName, rule.All())
+	if err != nil {
+		return fail(stderr, err)
+	}
 	paths, err := migration.Find(flags.Args())
 	if err != nil {
 		return fail(stderr, err)
@@ -76,7 +85,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		files = append(files, file)
 	}
 
-	findings := lint.Run(files, rule.All())
+	findings := silence(lint.Run(files, rule.All()), disabled, stderr)
 	if err := write(stdout, findings, len(files)); err != nil {
 		return fail(stderr, err)
 	}
@@ -84,6 +93,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitFindings
 	}
 	return exitOK
+}
+
+// silence retire les problèmes des règles désactivées et dit combien il en tait. Ce rappel va sur la sortie
+// d'erreur : il reste visible dans le journal de la CI sans se mêler au rapport qu'un script lit.
+func silence(findings []lint.Finding, disabled []config.DisabledRule, stderr io.Writer) []lint.Finding {
+	for _, d := range disabled {
+		before := len(findings)
+		findings = slices.DeleteFunc(findings, func(f lint.Finding) bool { return f.Rule == d.ID })
+		_, _ = fmt.Fprintf(stderr, "egide : %s désactivée par %s (%s), problèmes non signalés : %d\n",
+			d.ID, config.FileName, d.Reason, before-len(findings))
+	}
+	return findings
 }
 
 // fail affiche l'erreur et renvoie le code correspondant. Si la sortie d'erreur elle-même est
