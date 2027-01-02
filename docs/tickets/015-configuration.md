@@ -1,6 +1,6 @@
 # 015 · Désactiver une règle pour tout un projet
 
-- **Statut** : En cours
+- **Statut** : Terminé
 
 ## Besoin
 Une équipe qui règle `lock_timeout` dans son outil de migration voit `verrou-sans-lock-timeout` sur presque

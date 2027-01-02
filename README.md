@@ -23,7 +23,7 @@ migrations/0042_statut_articles.sql:10: index-non-concurrent
 
 Une migration qui passe en une seconde sur un poste de développement peut figer une table de 50 millions de lignes. Le SQL est valide, les tests sont verts : seule une relecture par quelqu'un qui connaît les verrous de PostgreSQL l'arrête. Égide fait cette relecture à chaque *pull request*.
 
-Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui neuf règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque)) ; la suite est dans [docs/tickets](docs/tickets).
+Projet personnel en construction, mené ticket par ticket. Il vérifie aujourd'hui neuf règles et sait qu'on peut avoir raison contre lui ([accepter un risque](#accepter-un-risque), [désactiver une règle](#désactiver-une-règle)) ; la suite est dans [docs/tickets](docs/tickets).
 
 ## Essayer
 
@@ -36,7 +36,7 @@ egide migrations/
 
 Un répertoire est lu dans l'ordre des migrations (`2_…` avant `10_…`), sous-répertoires compris, sans les fichiers d'annulation `.down.sql`. On peut aussi nommer des fichiers : ils sont lus dans l'ordre donné.
 
-Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un problème, `2` fichier illisible, SQL invalide ou répertoire sans migration.
+Le code de sortie est fait pour une CI : `0` rien à signaler, `1` au moins un problème, `2` fichier illisible, SQL ou fichier `.egide` invalide, ou répertoire sans migration.
 
 Pour un script, `--format json`, placé avant les fichiers, écrit le même rapport en un seul document. Par exemple, le nombre de problèmes par règle :
 
@@ -54,7 +54,7 @@ Avec `--format github`, chaque problème s'affiche aussi sur sa ligne, dans l'on
 name: Migrations
 on:
   pull_request:
-    paths: ["migrations/**"]
+    paths: ["migrations/**", ".egide"]
 permissions:
   contents: read
 jobs:
@@ -104,6 +104,23 @@ Elle vaut pour une règle et pour l'instruction qui suit, rien de plus. Pour qu'
 - une exemption **sans raison** ou qui nomme une **règle inconnue** (une faute de frappe ne fait rien taire) ;
 - une exemption **sans objet**, que l'instruction ne déclenche pas ou plus : laissée là, elle ferait taire le prochain problème.
 
+## Désactiver une règle
+
+Une règle peut aussi avoir tort pour tout un projet : l'outil de migration pose déjà `lock_timeout` sur chaque connexion, par exemple. Cela s'écrit une fois, dans un fichier `.egide` placé là où la commande est lancée :
+
+```
+# Une règle par ligne, avec sa raison.
+ignore verrou-sans-lock-timeout délai de 5 s posé par l'outil de migration
+```
+
+Égide rappelle à chaque exécution, sur la sortie d'erreur, ce qu'il tait et pourquoi :
+
+```
+egide : verrou-sans-lock-timeout désactivée par .egide (délai de 5 s posé par l'outil de migration), problèmes non signalés : 12
+```
+
+Une règle inconnue ou une raison absente arrête la vérification ([ADR 002](docs/adr/002-fichier-de-configuration.md)).
+
 ## Comment ça marche
 
 ```mermaid
@@ -119,6 +136,7 @@ flowchart LR
 | [`internal/migration`](internal/migration) | Trouve les migrations, dans l'ordre, et les découpe en instructions avec l'analyseur de PostgreSQL lui-même, pas avec des expressions régulières ([ADR 001](docs/adr/001-analyseur-postgresql.md)) |
 | [`internal/rule`](internal/rule) | Les règles. Chacune est une fonction pure sur une instruction, donc testable en une ligne de SQL |
 | [`internal/lint`](internal/lint) | Applique les règles en retenant ce que les instructions précédentes ont établi, et tient compte des exemptions |
+| [`internal/config`](internal/config) | Lit le fichier `.egide` : les règles désactivées et leur raison |
 | [`internal/report`](internal/report) | Met en forme le résultat : texte, JSON ou annotations GitHub |
 
 ## Développer
@@ -135,7 +153,7 @@ Les conventions du projet tiennent en une page : [CONTRIBUTING.md](CONTRIBUTING.
 - **Annulations dans le même fichier** : les sections `Down` de goose ou de dbmate sont lues comme la suite de la migration (ticket 021).
 - **Numéros à plusieurs parties** : `V1_1__…` (Flyway) est lu avant `V1__…`. Il faut alors nommer les fichiers dans l'ordre.
 - **Pas de connexion à la base** : Égide ignore la taille réelle des tables et le type actuel des colonnes. Il signale le risque, pas sa durée, et signale aussi un changement de type qui ne réécrirait pas la table (agrandir un `varchar`) : l'exemption sert à le déclarer.
-- **Pas de lecture de la configuration** : un `lock_timeout` posé par l'outil de migration ou sur le rôle PostgreSQL n'est pas vu, il faut l'écrire dans le fichier.
+- **Pas de lecture de la configuration de la base** : un `lock_timeout` posé par l'outil de migration ou sur le rôle PostgreSQL n'est pas vu. Il faut l'écrire dans le fichier, ou désactiver la règle.
 - **Pas de lecture du code de l'application** : Égide signale toute colonne supprimée, même celle que plus personne ne lit. L'exemption, avec sa raison, dit au relecteur que l'ancienne version n'est plus en service.
-- **Exemption par instruction seulement** : le commentaire doit être un `--` seul sur sa ligne (pas un bloc `/* */`), et il n'existe pas d'exemption pour un fichier entier.
+- **Exemption par instruction seulement** : le commentaire doit être un `--` seul sur sa ligne (pas un bloc `/* */`), et il n'existe rien entre une instruction et tout le projet : pas d'exemption pour un fichier entier.
 - **Schéma par défaut** : sans schéma explicite, une table est supposée dans `public`.
