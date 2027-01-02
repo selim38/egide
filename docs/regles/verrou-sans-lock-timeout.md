@@ -24,6 +24,6 @@ Si le verrou n'est pas obtenu en cinq secondes, l'instruction échoue, la file r
 - Une instruction précédée de `SET statement_timeout`, qui borne aussi l'attente. Il coupe en revanche une instruction longue mais inoffensive.
 
 **Ce qu'elle ne voit pas.**
-- Un délai posé ailleurs : par l'outil de migration, par `ALTER ROLE … SET lock_timeout`, ou par `set_config()`.
+- Un délai posé ailleurs : par l'outil de migration, par `ALTER ROLE … SET lock_timeout`, ou par `set_config()`. S'il vaut pour toutes les migrations, [désactiver la règle](../../README.md#désactiver-une-règle) pour le projet.
 - Si le délai est raisonnable : `'1h'` la fait taire.
 - D'autres verrous forts : `VACUUM FULL`, `CLUSTER`, `REINDEX`, `CREATE TRIGGER`, `LOCK TABLE`, la table attachée par `ATTACH PARTITION`.

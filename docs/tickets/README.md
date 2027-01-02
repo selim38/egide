@@ -18,7 +18,7 @@ Un ticket = une branche = une fusion dans `main` ([conventions](../../CONTRIBUTI
 | 012 | [Sortie JSON (`--format json`)](012-sortie-json.md) | Terminé |
 | 013 | [Lire un répertoire de migrations dans l'ordre](013-repertoire.md) | Terminé |
 | 014 | [Annotations GitHub dans la *pull request* (`--format github`)](014-annotations-github.md) | Terminé |
-| 015 | Fichier de configuration : règles désactivées, sévérités | À faire |
+| 015 | [Désactiver une règle pour tout un projet (fichier `.egide`)](015-configuration.md) | Terminé |
 | 016 | Binaires précompilés à chaque version (sans compilateur C côté utilisateur) | À faire |
 | 017 | [Exemples du README, des fiches et des tests dans un domaine neutre (publication d'articles)](017-exemples-neutres.md) | Terminé |
 | 018 | Règle : `ADD CONSTRAINT … UNIQUE` ou `PRIMARY KEY` sans index construit au préalable (`USING INDEX`) | À faire |
